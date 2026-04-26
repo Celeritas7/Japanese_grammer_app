@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>N3 文法マスター — JLPT Grammar Study</title>
+  <meta name="theme-color" content="#2C2420">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%232C2420' rx='20' width='100' height='100'/><text x='50' y='62' font-size='52' text-anchor='middle' fill='%23C4A882' font-weight='bold'>文</text></svg>">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ─── N3 文法マスター — Global Styles ─────────────────── */
+    :root {
+      --bg: #F7F3EE;
+      --surface: #FFFFFF;
+      --dark: #2C2420;
+      --dark-alt: #4A3728;
+      --gold: #C4A882;
+      --gold-light: #F0E8DD;
+      --text: #2C2420;
+      --text-mid: #7A6B5D;
+      --text-light: #8B7355;
+      --text-muted: #A89580;
+      --green: #5A8F5A;
+      --green-bg: #EAF4EA;
+      --red: #C25B4E;
+      --red-bg: #FAEAE8;
+      --border: rgba(196, 168, 130, 0.15);
+      --border-mid: rgba(196, 168, 130, 0.25);
+      --border-light: rgba(196, 168, 130, 0.3);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Noto Sans JP', 'Helvetica Neue', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+    button { font-family: 'Noto Sans JP', sans-serif; cursor: pointer; }
+    button:active { transform: scale(0.97); }
+    input::placeholder { color: #B0A090; }
+    input:focus { border-color: var(--gold) !important; outline: none; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-mid); border-radius: 3px; }
+
+    /* Boot screen — shown until React mounts */
+    #boot {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: #2C2420; color: #C4A882;
+      font-family: 'Noto Sans JP', sans-serif;
+    }
+    #boot .ring {
+      width: 36px; height: 36px;
+      border: 3px solid rgba(196,168,130,0.25);
+      border-top-color: #C4A882;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 16px;
+    }
+    #boot p { font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: #A89580; }
+  </style>
+
+  <!-- React 18 (UMD) -->
+  <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <!-- Supabase v2 (UMD) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Babel standalone (in-browser JSX) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <div id="root">
+    <div id="boot">
+      <div class="ring"></div>
+      <p>Loading…</p>
+    </div>
+  </div>
+
+  <script type="text/babel" data-presets="react">
+  // =====================================================================
+  //  N3 Grammar Master — single-file build
+  //  Mirrors the React app under src/ with identical Supabase calls.
+  // =====================================================================
+  const { useState, useEffect, useCallback } = React;
+
+  // ─── Supabase client ─────────────────────────────────────────────
+  const SUPABASE_URL = 'https://ulgrfumbwjovbjzjiems.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVsZ3JmdW1id2pvdmJqemppZW1zIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjczNzIyNjcsImV4cCI6MjA4Mjk0ODI2N30.ix5Vh4Y3GXNbQbzVtTD_WSko0L3cr5q_eCnTuDEMh7M';
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  // ─── Constants (from src/lib/constants.js) ───────────────────────
+  const MARKING = {
+    0: { label: 'Not Marked',     icon: '○',  bg: '#9CA3AF', lightBg: '#F3F4F6', text: '#374151', border: '#D1D5DB' },
+    1: { label: 'Monthly Review', icon: '✓',  bg: '#10B981', lightBg: '#D1FAE5', text: '#065F46', border: '#6EE7B7' },
+    2: { label: "Can't Converse", icon: '💬', bg: '#8B5CF6', lightBg: '#EDE9FE', text: '#5B21B6', border: '#A78BFA' },
+    3: { label: "Can't Write",    icon: '✍',  bg: '#F97316', lightBg: '#FFEDD5', text: '#9A3412', border: '#FDBA74' },
+    4: { label: "Can't Use",      icon: '🤔', bg: '#EC4899', lightBg: '#FCE7F3', text: '#9D174D', border: '#F9A8D4' },
+    5: { label: "Don't Know",     icon: '❌', bg: '#EF4444', lightBg: '#FEE2E2', text: '#991B1B', border: '#FCA5A5' },
+  };
+  const NAV_TABS = [
+    { id: 'grammar',  label: '文法',   sub: 'Grammar' },
+    { id: 'quiz',     label: '問題',   sub: 'Quiz'    },
+    { id: 'cards',    label: 'カード', sub: 'Cards'   },
+    { id: 'progress', label: '進捗',   sub: 'Stats'   },
+  ];
+
+  // ─── Style tokens (from src/lib/styles.js) ───────────────────────
+  const C = {
+    bg: "#F7F3EE", surface: "#FFFFFF", dark: "#2C2420", darkAlt: "#4A3728",
+    gold: "#C4A882", goldLight: "#F0E8DD",
+    text: "#2C2420", textMid: "#7A6B5D", textLight: "#8B7355", textMuted: "#A89580",
+    green: "#5A8F5A", greenBg: "#EAF4EA", red: "#C25B4E", redBg: "#FAEAE8",
+    border: "rgba(196,168,130,0.15)",
+    borderMid: "rgba(196,168,130,0.25)",
+    borderLight: "rgba(196,168,130,0.3)",
+  };
+  const S = {
+    card: {
+      background: C.surface, borderRadius: "14px", padding: "20px",
+      marginBottom: "14px", boxShadow: "0 1px 8px rgba(44,36,32,0.06)",
+      border: `1px solid ${C.border}`,
+    },
+    tag: (bg = C.goldLight, color = C.textLight) => ({
+      display: "inline-block", padding: "3px 10px", borderRadius: "20px",
+      fontSize: "11px", fontWeight: 500, background: bg, color,
+      marginRight: "6px", marginBottom: "6px",
+    }),
+    sectionTitle: {
+      fontSize: "13px", fontWeight: 600, color: C.textMuted,
+      textTransform: "uppercase", letterSpacing: "1.5px", margin: "16px 0 8px",
+    },
+    btn: (bg, color) => ({
+      padding: "10px 24px", borderRadius: "10px", border: "none",
+      fontSize: "14px", fontWeight: 600, cursor: "pointer",
+      fontFamily: "'Noto Sans JP', sans-serif", background: bg, color,
+    }),
+  };
+
+  // =====================================================================
+  //  Hooks (from src/hooks/*)
+  // =====================================================================
+  function useAuth() {
+    const [session, setSession] = useState(null);
+    const [loading, setLoading] = useState(true);
+    useEffect(() => {
+      sb.auth.getSession().then(({ data: { session } }) => {
+        setSession(session); setLoading(false);
+      });
+      const { data: { subscription } } = sb.auth.onAuthStateChange((_e, s) => {
+        setSession(s); setLoading(false);
+      });
+      return () => subscription.unsubscribe();
+    }, []);
+    const signIn = async (email, password) => {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      return { error };
+    };
+    const signOut = async () => {
+      const { error } = await sb.auth.signOut();
+      return { error };
+    };
+    return { session, user: session?.user ?? null, loading, signIn, signOut };
+  }
+
+  function useGrammarPoints(filters = {}) {
+    const [data, setData] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const level = filters.level || null;
+    const week = filters.week || null;
+    const day = filters.day || null;
+    const groupId = filters.groupId || null;
+    useEffect(() => {
+      let cancelled = false;
+      (async () => {
+        setLoading(true);
+        let q = sb.from('japanese_grammer_points')
+          .select('*, japanese_grammer_groups(label, id)')
+          .order('week', { ascending: true })
+          .order('day', { ascending: true })
+          .order('sort_order', { ascending: true });
+        if (level)   q = q.eq('jlpt_level', level);
+        if (week)    q = q.eq('week', week);
+        if (day)     q = q.eq('day', day);
+        if (groupId) q = q.eq('group_id', groupId);
+        const { data: result } = await q;
+        if (!cancelled) { setData(result || []); setLoading(false); }
+      })();
+      return () => { cancelled = true; };
+    }, [level, week, day, groupId]);
+    return { data, loading };
+  }
+
+  function useGrammarGroups(level = null) {
+    const [groups, setGroups] = useState([]);
+    const [loading, setLoading] = useState(true);
+    useEffect(() => {
+      let cancelled = false;
+      (async () => {
+        setLoading(true);
+        let q = sb.from('japanese_grammer_groups').select('*')
+          .order('week', { ascending: true })
+          .order('day', { ascending: true })
+          .order('sort_order', { ascending: true });
+        if (level) q = q.eq('jlpt_level', level);
+        const { data, error } = await q;
+        if (!cancelled) { if (!error) setGroups(data || []); setLoading(false); }
+      })();
+      return () => { cancelled = true; };
+    }, [level]);
+    return { groups, loading };
+  }
+
+  function useConjunctions() {
+    const [data, setData] = useState([]);
+    const [loading, setLoading] = useState(true);
+    useEffect(() => {
+      let cancelled = false;
+      (async () => {
+        const { data: result, error } = await sb
+          .from('japanese_grammer_conjunctions')
+          .select('*')
+          .order('sort_order', { ascending: true });
+        if (!cancelled) { if (!error) setData(result || []); setLoading(false); }
+      })();
+      return () => { cancelled = true; };
+    }, []);
+    return { data, loading };
+  }
+
+  function useQuizQuestions(groupId = null, level = null) {
+    const [data, setData] = useState([]);
+    const [loading, setLoading] = useState(true);
+    useEffect(() => {
+      let cancelled = false;
+      (async () => {
+        setLoading(true);
+        let q = sb.from('japanese_grammer_quiz_questions')
+          .select('*, japanese_grammer_groups(jlpt_level)')
+          .order('id', { ascending: true });
+        if (groupId) q = q.eq('group_id', groupId);
+        const { data: result, error } = await q;
+        if (!cancelled) {
+          if (!error) {
+            let filtered = result || [];
+            if (level && !groupId) {
+              filtered = filtered.filter(qq => qq.japanese_grammer_groups?.jlpt_level === level);
+            }
+            setData(filtered);
+          }
+          setLoading(false);
+        }
+      })();
+      return () => { cancelled = true; };
+    }, [groupId, level]);
+    return { data, loading };
+  }
+
+  function useCardMarks() {
+    const [marks, setMarks] = useState({});
+    const [loading, setLoading] = useState(true);
+    const fetchMarks = useCallback(async () => {
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) { setLoading(false); return; }
+      const { data, error } = await sb
+        .from('japanese_grammer_user_card_marks')
+        .select('*').eq('user_id', user.id);
+      if (!error && data) {
+        const m = {};
+        data.forEach(r => {
+          const key = r.grammar_point_id
+            ? `grammar:${r.grammar_point_id}`
+            : `conjunction:${r.conjunction_id}`;
+          m[key] = r.mark_level;
+        });
+        setMarks(m);
+      }
+      setLoading(false);
+    }, []);
+    useEffect(() => { fetchMarks(); }, [fetchMarks]);
+
+    const markCard = async (type, itemId, level) => {
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) return;
+      const payload = {
+        user_id: user.id, mark_level: level,
+        marked_at: new Date().toISOString(),
+      };
+      if (type === 'grammar') { payload.grammar_point_id = itemId; payload.conjunction_id = null; }
+      else                    { payload.conjunction_id = itemId;    payload.grammar_point_id = null; }
+      const conflictColumn = type === 'grammar'
+        ? 'user_id,grammar_point_id'
+        : 'user_id,conjunction_id';
+      const { error } = await sb.from('japanese_grammer_user_card_marks')
+        .upsert(payload, { onConflict: conflictColumn });
+      if (!error) {
+        const key = `${type}:${itemId}`;
+        setMarks(prev => ({ ...prev, [key]: level }));
+      }
+      return !error;
+    };
+    const getMarkLevel = (type, itemId) => marks[`${type}:${itemId}`] ?? null;
+    const getStats = () => {
+      const stats = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      Object.values(marks).forEach(l => { stats[l] = (stats[l] || 0) + 1; });
+      return stats;
+    };
+    return { marks, loading, markCard, getMarkLevel, getStats, fetchMarks };
+  }
+
+  function useQuizResults() {
+    const [history, setHistory] = useState([]);
+    const [loading, setLoading] = useState(false);
+    const saveResult = async ({ quizMode, groupId, totalQuestions, correctAnswers, answers }) => {
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) return false;
+      const { error } = await sb.from('japanese_grammer_user_quiz_results').insert({
+        user_id: user.id, quiz_mode: quizMode, group_id: groupId || null,
+        total_questions: totalQuestions, correct_answers: correctAnswers, answers,
+      });
+      return !error;
+    };
+    const fetchHistory = useCallback(async (limit = 20) => {
+      setLoading(true);
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) { setLoading(false); return; }
+      const { data, error } = await sb
+        .from('japanese_grammer_user_quiz_results')
+        .select('*').eq('user_id', user.id)
+        .order('completed_at', { ascending: false })
+        .limit(limit);
+      if (!error) setHistory(data || []);
+      setLoading(false);
+    }, []);
+    return { history, loading, saveResult, fetchHistory };
+  }
+
+  function useStreak() {
+    const [streak, setStreak] = useState(0);
+    const [weekDays, setWeekDays] = useState([]);
+    const recordStudy = async (activity = 'study') => {
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) return;
+      const today = new Date().toISOString().split('T')[0];
+      const { data: existing } = await sb
+        .from('japanese_grammer_user_streaks')
+        .select('*').eq('user_id', user.id).eq('study_date', today).single();
+      if (existing) {
+        const acts = existing.activities || [];
+        if (!acts.includes(activity)) {
+          await sb.from('japanese_grammer_user_streaks')
+            .update({ activities: [...acts, activity] }).eq('id', existing.id);
+        }
+      } else {
+        await sb.from('japanese_grammer_user_streaks').insert({
+          user_id: user.id, study_date: today, activities: [activity],
+        });
+      }
+    };
+    const fetchStreak = useCallback(async () => {
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) return;
+      const thirty = new Date(); thirty.setDate(thirty.getDate() - 30);
+      const { data, error } = await sb
+        .from('japanese_grammer_user_streaks')
+        .select('study_date').eq('user_id', user.id)
+        .gte('study_date', thirty.toISOString().split('T')[0])
+        .order('study_date', { ascending: false });
+      if (error || !data) return;
+      const dates = data.map(d => d.study_date);
+      let count = 0;
+      const today = new Date();
+      for (let i = 0; i < 30; i++) {
+        const d = new Date(today); d.setDate(d.getDate() - i);
+        const dStr = d.toISOString().split('T')[0];
+        if (dates.includes(dStr)) count++;
+        else if (i > 0) break;
+      }
+      setStreak(count);
+      const weekStart = new Date(today);
+      weekStart.setDate(weekStart.getDate() - weekStart.getDay() + 1);
+      const week = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(weekStart); d.setDate(d.getDate() + i);
+        const dStr = d.toISOString().split('T')[0];
+        week.push({
+          day: ['M','T','W','T','F','S','S'][i],
+          date: dStr, studied: dates.includes(dStr),
+        });
+      }
+      setWeekDays(week);
+    }, []);
+    return { streak, weekDays, recordStudy, fetchStreak };
+  }
+
+  // =====================================================================
+  //  Components
+  // =====================================================================
+  function LoadingSpinner({ message = 'Loading...' }) {
+    return (
+      <div style={{ display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', padding:'60px 20px' }}>
+        <div style={{ width:'36px', height:'36px', border:'3px solid #EDE6DC', borderTopColor:'#C4A882', borderRadius:'50%', animation:'spin 0.8s linear infinite' }} />
+        <p style={{ fontSize:'14px', color:'#8B7355', marginTop:'16px' }}>{message}</p>
+      </div>
+    );
+  }
+
+  function Auth({ onSignIn }) {
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState(null);
+    const handleSubmit = async (e) => {
+      e.preventDefault();
+      setLoading(true); setError(null);
+      const result = await onSignIn(email, password);
+      if (result?.error) setError(result.error.message);
+      setLoading(false);
+    };
+    return (
+      <div style={{ minHeight:'100vh', background:'linear-gradient(135deg, #2C2420 0%, #4A3728 50%, #2C2420 100%)', display:'flex', alignItems:'center', justifyContent:'center', padding:'20px' }}>
+        <div style={{ background:'#FFFFFF', borderRadius:'18px', padding:'40px 32px', maxWidth:'380px', width:'100%', boxShadow:'0 8px 40px rgba(0,0,0,0.2)' }}>
+          <div style={{ textAlign:'center', marginBottom:'32px' }}>
+            <p style={{ fontSize:'28px', fontWeight:700, color:'#2C2420', margin:'0 0 4px' }}>N3 文法マスター</p>
+            <p style={{ fontSize:'13px', color:'#8B7355', letterSpacing:'2px', textTransform:'uppercase', margin:0 }}>JLPT Grammar Study</p>
+          </div>
+          <form onSubmit={handleSubmit}>
+            <div style={{ marginBottom:'16px' }}>
+              <label style={{ fontSize:'12px', fontWeight:600, color:'#8B7355', textTransform:'uppercase', letterSpacing:'1px', display:'block', marginBottom:'6px' }}>Email</label>
+              <input type="email" value={email} onChange={e => setEmail(e.target.value)} required
+                style={{ width:'100%', padding:'14px 16px', border:'2px solid rgba(196,168,130,0.3)', borderRadius:'10px', fontSize:'15px', background:'#FAF7F3', color:'#2C2420', boxSizing:'border-box' }} />
+            </div>
+            <div style={{ marginBottom:'24px' }}>
+              <label style={{ fontSize:'12px', fontWeight:600, color:'#8B7355', textTransform:'uppercase', letterSpacing:'1px', display:'block', marginBottom:'6px' }}>Password</label>
+              <input type="password" value={password} onChange={e => setPassword(e.target.value)} required
+                style={{ width:'100%', padding:'14px 16px', border:'2px solid rgba(196,168,130,0.3)', borderRadius:'10px', fontSize:'15px', background:'#FAF7F3', color:'#2C2420', boxSizing:'border-box' }} />
+            </div>
+            {error && (
+              <p style={{ fontSize:'13px', color:'#C25B4E', background:'#FAEAE8', padding:'10px 14px', borderRadius:'8px', marginBottom:'16px' }}>{error}</p>
+            )}
+            <button type="submit" disabled={loading}
+              style={{ width:'100%', padding:'14px', borderRadius:'10px', border:'none', background: loading ? '#A89580' : '#2C2420', color:'#F7F3EE', fontSize:'15px', fontWeight:600, cursor: loading ? 'default' : 'pointer' }}>
+              {loading ? 'Signing in...' : 'Sign In'}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  function LevelSelector({ onSelect, onSignOut }) {
+    const LEVELS = [
+      { id:'N5', label:'N5', sub:'Beginner',           color:'#10B981', emoji:'🌱' },
+      { id:'N4', label:'N4', sub:'Elementary',         color:'#3B82F6', emoji:'📘' },
+      { id:'N3', label:'N3', sub:'Intermediate',       color:'#C4A882', emoji:'📙' },
+      { id:'N2', label:'N2', sub:'Upper Intermediate', color:'#F97316', emoji:'📕' },
+      { id:'N1', label:'N1', sub:'Advanced',           color:'#EF4444', emoji:'🏆' },
+    ];
+    const [counts, setCounts] = useState({});
+    useEffect(() => {
+      (async () => {
+        const { data, error } = await sb.from('japanese_grammer_points').select('jlpt_level');
+        if (!error && data) {
+          const c = {};
+          data.forEach(row => {
+            const lvl = row.jlpt_level || 'N3';
+            c[lvl] = (c[lvl] || 0) + 1;
+          });
+          setCounts(c);
+        }
+      })();
+    }, []);
+    return (
+      <div style={{ minHeight:'100vh', background:'linear-gradient(180deg, #2C2420 0%, #3A2D24 40%, #F7F3EE 40%)', fontFamily:"'Noto Sans JP', 'Helvetica Neue', sans-serif" }}>
+        <div style={{ padding:'40px 24px 60px', textAlign:'center' }}>
+          <div style={{ display:'flex', justifyContent:'flex-end', marginBottom:'20px' }}>
+            <button onClick={onSignOut} style={{ background:'rgba(255,255,255,0.1)', border:'none', color:'#A89580', fontSize:'12px', padding:'6px 12px', borderRadius:'8px', cursor:'pointer' }}>Sign Out</button>
+          </div>
+          <p style={{ fontSize:'32px', fontWeight:700, color:'#F7F3EE', margin:'0 0 6px', letterSpacing:'1px' }}>文法マスター</p>
+          <p style={{ fontSize:'13px', color:'#C4A882', margin:0, letterSpacing:'3px', textTransform:'uppercase' }}>JLPT Grammar Study</p>
+          <p style={{ fontSize:'14px', color:'#A89580', margin:'16px 0 0' }}>Choose your level to begin</p>
+        </div>
+        <div style={{ padding:'0 20px 40px', maxWidth:'480px', margin:'0 auto', marginTop:'-30px' }}>
+          {LEVELS.map(level => {
+            const count = counts[level.id] || 0;
+            const hasData = count > 0;
+            return (
+              <button key={level.id} onClick={() => onSelect(level.id)}
+                style={{ display:'flex', alignItems:'center', gap:'16px', width:'100%', padding:'20px 22px', marginBottom:'12px', borderRadius:'16px', border: hasData ? `2px solid ${level.color}40` : '2px solid rgba(196,168,130,0.15)', background: hasData ? '#FFFFFF' : '#FAF7F3', cursor:'pointer', fontFamily:"'Noto Sans JP', sans-serif", textAlign:'left', boxShadow: hasData ? '0 2px 12px rgba(44,36,32,0.08)' : 'none', transition:'all 0.2s ease', opacity: hasData ? 1 : 0.6 }}>
+                <div style={{ width:'56px', height:'56px', borderRadius:'14px', background: hasData ? `linear-gradient(135deg, ${level.color}, ${level.color}CC)` : '#E5DDD3', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+                  <span style={{ fontSize:'20px', fontWeight:800, color:'#fff' }}>{level.label}</span>
+                </div>
+                <div style={{ flex:1 }}>
+                  <p style={{ fontSize:'18px', fontWeight:700, color:'#2C2420', margin:0 }}>{level.emoji} {level.sub}</p>
+                  <p style={{ fontSize:'13px', color:'#8B7355', margin:'4px 0 0' }}>{hasData ? `${count} grammar point${count !== 1 ? 's' : ''} available` : 'No data yet — add via SQL'}</p>
+                </div>
+                <span style={{ fontSize:'20px', color: hasData ? level.color : '#D4C9BA' }}>→</span>
+              </button>
+            );
+          })}
+        </div>
+        <div style={{ textAlign:'center', padding:'0 20px 40px' }}>
+          <p style={{ fontSize:'12px', color:'#A89580', lineHeight:1.6 }}>
+            Add grammar data for any level by running INSERT queries in Supabase.
+            <br />Set <code style={{ background:'#EDE6DC', padding:'2px 6px', borderRadius:'4px', fontSize:'11px' }}>jlpt_level</code> to N5, N4, N3, N2, or N1.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  function Layout({ activeTab, onTabChange, onSignOut, selectedLevel, onBackToLevels, children }) {
+    const LEVEL_COLORS = { N5:'#10B981', N4:'#3B82F6', N3:'#C4A882', N2:'#F97316', N1:'#EF4444' };
+    const levelColor = LEVEL_COLORS[selectedLevel] || '#C4A882';
+    return (
+      <div style={{ minHeight:'100vh', background:'var(--bg)' }}>
+        <header style={{ background:'linear-gradient(135deg, var(--dark) 0%, var(--dark-alt) 100%)', padding:'16px 24px 16px', position:'sticky', top:0, zIndex:100, boxShadow:'0 2px 20px rgba(44,36,32,0.15)' }}>
+          <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+            <div style={{ display:'flex', alignItems:'center', gap:'12px' }}>
+              <button onClick={onBackToLevels} style={{ background:'rgba(255,255,255,0.1)', border:'none', color:'#A89580', fontSize:'18px', padding:'6px 10px', borderRadius:'8px', cursor:'pointer', lineHeight:1 }}>←</button>
+              <div>
+                <div style={{ display:'flex', alignItems:'center', gap:'10px' }}>
+                  <p style={{ fontSize:'20px', fontWeight:700, color:'var(--bg)', margin:0, letterSpacing:'0.5px' }}>文法マスター</p>
+                  <span style={{ padding:'3px 10px', borderRadius:'6px', background: levelColor, color:'#fff', fontSize:'12px', fontWeight:800, letterSpacing:'0.5px' }}>{selectedLevel}</span>
+                </div>
+                <p style={{ fontSize:'10px', color:'var(--gold)', margin:'2px 0 0', letterSpacing:'2px', textTransform:'uppercase' }}>JLPT Grammar Study</p>
+              </div>
+            </div>
+            {onSignOut && (
+              <button onClick={onSignOut} style={{ background:'rgba(255,255,255,0.1)', border:'none', color:'var(--text-muted)', fontSize:'12px', padding:'6px 12px', borderRadius:'8px', cursor:'pointer' }}>Sign Out</button>
+            )}
+          </div>
+          <nav style={{ display:'flex', gap:'2px', background:'#3A2D24', padding:'4px', borderRadius:'12px', marginTop:'12px' }}>
+            {NAV_TABS.map(t => (
+              <button key={t.id} onClick={() => onTabChange(t.id)}
+                style={{ flex:1, padding:'10px 8px', border:'none', borderRadius:'10px', fontSize:'12px', fontWeight: activeTab === t.id ? 600 : 400, cursor:'pointer', transition:'all 0.25s ease', background: activeTab === t.id ? levelColor : 'transparent', color: activeTab === t.id ? (selectedLevel === 'N3' ? 'var(--dark)' : '#fff') : 'var(--text-muted)' }}>
+                <div style={{ fontSize:'14px' }}>{t.label}</div>
+                <div style={{ fontSize:'10px', marginTop:'2px', opacity:0.8 }}>{t.sub}</div>
+              </button>
+            ))}
+          </nav>
+        </header>
+        <main style={{ padding:'20px 16px 100px', maxWidth:'640px', margin:'0 auto' }}>{children}</main>
+      </div>
+    );
+  }
+
+  // ─── Comparison Table (Grammar page) ────────────────────────────
+  function ComparisonTable({ groupId, grammarData, grammarGroups }) {
+    const items = grammarData.filter(g => g.group_id === groupId);
+    const group = grammarGroups.find(g => g.id === groupId);
+    if (!items.length) return null;
+    const rows = [
+      { label:'Verb',   key:'verb' },
+      { label:'いadj',  key:'iAdj' },
+      { label:'なadj',  key:'naAdj' },
+      { label:'Noun',   key:'noun' },
+      { label:'Nuance', key:'nuance' },
+    ];
+    const headerColors = ['#E8D5BC','#D4C4A8','#C4B498','#B4A488','#A89478'];
+    return (
+      <div style={{ ...S.card, padding:0, overflow:'hidden' }}>
+        <div style={{ padding:'16px 20px 12px', borderBottom:`1px solid ${C.border}`, background:'linear-gradient(135deg, #FAF7F3, #F5EFE6)' }}>
+          <p style={{ fontSize:'11px', fontWeight:600, color:C.gold, textTransform:'uppercase', letterSpacing:'1.5px', margin:'0 0 4px' }}>Comparison · Week {group?.week} Day {group?.day}</p>
+          <p style={{ fontSize:'16px', fontWeight:700, color:C.dark, margin:0 }}>{group?.label}</p>
+        </div>
+        <div style={{ overflowX:'auto' }}>
+          <table style={{ width:'100%', borderCollapse:'collapse', fontSize:'13px' }}>
+            <thead>
+              <tr>
+                <th style={{ padding:'12px 14px', textAlign:'left', background:'#F5EFE6', color:C.textMid, fontWeight:600, fontSize:'11px', textTransform:'uppercase', letterSpacing:'1px', borderBottom:`2px solid ${C.gold}`, position:'sticky', left:0, zIndex:2, minWidth:'60px' }}>Form</th>
+                {items.map((item, i) => (
+                  <th key={item.id} style={{ padding:'12px 14px', textAlign:'center', background:`linear-gradient(180deg, ${headerColors[i % headerColors.length]}22, ${headerColors[i % headerColors.length]}11)`, color:C.dark, fontWeight:700, fontSize:'15px', borderBottom:`2px solid ${C.gold}`, minWidth:'120px' }}>{item.title}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, ri) => (
+                <tr key={row.key} style={{ background: ri % 2 === 0 ? '#FDFBF8' : C.surface }}>
+                  <td style={{ padding:'12px 14px', fontWeight:600, color:C.textLight, fontSize:'12px', borderBottom:`1px solid ${C.border}`, position:'sticky', left:0, zIndex:1, background: ri % 2 === 0 ? '#FDFBF8' : C.surface }}>{row.label}</td>
+                  {items.map(item => {
+                    const val = row.key === 'nuance' ? item.nuance : item.formation?.[row.key];
+                    const isEmpty = !val || val === '—';
+                    return (
+                      <td key={item.id} style={{ padding:'12px 14px', textAlign:'center', borderBottom:`1px solid ${C.border}`, color: isEmpty ? C.textMuted : row.key === 'nuance' ? C.textMid : C.dark, fontWeight: row.key === 'nuance' ? 400 : 500, fontStyle: row.key === 'nuance' ? 'italic' : 'normal', fontSize: row.key === 'nuance' ? '12px' : '13px', lineHeight:1.5 }}>{isEmpty ? '—' : val}</td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div style={{ padding:'14px 20px', borderTop:`1px solid ${C.border}`, background:'#FAF7F3' }}>
+          <p style={{ fontSize:'11px', fontWeight:600, color:C.textMuted, textTransform:'uppercase', letterSpacing:'1px', margin:'0 0 10px' }}>Key Examples</p>
+          <div style={{ display:'flex', gap:'10px', flexWrap:'wrap' }}>
+            {items.map(item => (
+              <div key={item.id} style={{ flex:'1 1 150px', borderLeft:`3px solid ${C.gold}`, paddingLeft:'10px' }}>
+                <p style={{ fontSize:'11px', fontWeight:600, color:C.gold, margin:'0 0 4px' }}>{item.title}</p>
+                <p style={{ fontSize:'14px', color:C.dark, margin:'0 0 2px' }}>{item.examples?.[0]?.jp}</p>
+                <p style={{ fontSize:'11px', color:C.textMid, margin:0, fontStyle:'italic' }}>{item.examples?.[0]?.en}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  function GrammarPage({ level }) {
+    const { data: grammarData, loading } = useGrammarPoints({ level });
+    const { groups: grammarGroups } = useGrammarGroups(level);
+    const [search, setSearch] = useState('');
+    const [viewMode, setViewMode] = useState('compare');
+    const [selectedDay, setSelectedDay] = useState(null);
+    const [expanded, setExpanded] = useState(null);
+
+    if (loading) return <LoadingSpinner message="Loading grammar..." />;
+    if (grammarData.length === 0) {
+      return (
+        <div style={{ textAlign:'center', padding:'60px 20px' }}>
+          <p style={{ fontSize:'48px', margin:'0 0 16px' }}>📭</p>
+          <p style={{ fontSize:'18px', fontWeight:600, color:C.dark, margin:'0 0 8px' }}>No {level} grammar data yet</p>
+          <p style={{ fontSize:'14px', color:C.textMid, lineHeight:1.6 }}>
+            Add grammar points via SQL in Supabase with<br />
+            <code style={{ background:'#EDE6DC', padding:'2px 8px', borderRadius:'4px', fontSize:'13px' }}>jlpt_level = '{level}'</code>
+          </p>
+        </div>
+      );
+    }
+    const days = [...new Set(grammarData.map(g => g.day))].sort();
+    const filtered = grammarData.filter(g => {
+      const matchSearch = !search ||
+        g.title.toLowerCase().includes(search.toLowerCase()) ||
+        g.meaning.toLowerCase().includes(search.toLowerCase());
+      const matchDay = selectedDay === null || g.day === selectedDay;
+      return matchSearch && matchDay;
+    });
+    const filteredGroups = grammarGroups.filter(grp => {
+      if (selectedDay !== null && grp.day !== selectedDay) return false;
+      if (!search) return true;
+      const items = grammarData.filter(g => g.group_id === grp.id);
+      return items.some(g =>
+        g.title.toLowerCase().includes(search.toLowerCase()) ||
+        g.meaning.toLowerCase().includes(search.toLowerCase())
+      );
+    });
+
+    return (
+      <div>
+        <div style={{ position:'relative', marginBottom:'4px' }}>
+          <span style={{ position:'absolute', left:'16px', top:'14px', fontSize:'18px', opacity:0.4 }}>🔍</span>
+          <input
+            style={{ width:'100%', padding:'14px 18px 14px 44px', border:`2px solid ${C.borderLight}`, borderRadius:'12px', fontSize:'15px', background:C.surface, outline:'none', fontFamily:"'Noto Sans JP', sans-serif", color:C.dark, boxSizing:'border-box', marginBottom:'12px' }}
+            placeholder="Search grammar points..."
+            value={search} onChange={e => setSearch(e.target.value)} />
+        </div>
+        <div style={{ display:'flex', gap:'8px', marginBottom:'12px' }}>
+          <button onClick={() => setViewMode('compare')}
+            style={{ ...S.btn(viewMode === 'compare' ? C.dark : 'transparent', viewMode === 'compare' ? C.bg : C.textLight), border: viewMode === 'compare' ? 'none' : `1px solid ${C.borderMid}`, padding:'8px 16px', fontSize:'13px' }}>⚖ Compare View</button>
+          <button onClick={() => setViewMode('list')}
+            style={{ ...S.btn(viewMode === 'list' ? C.dark : 'transparent', viewMode === 'list' ? C.bg : C.textLight), border: viewMode === 'list' ? 'none' : `1px solid ${C.borderMid}`, padding:'8px 16px', fontSize:'13px' }}>☰ List View</button>
+        </div>
+        <div style={{ display:'flex', gap:'8px', marginBottom:'16px', flexWrap:'wrap' }}>
+          <button style={{ padding:'8px 16px', borderRadius:'20px', border: selectedDay === null ? `2px solid ${C.gold}` : `2px solid ${C.borderMid}`, background: selectedDay === null ? C.gold : 'transparent', color: selectedDay === null ? C.dark : C.textLight, fontSize:'13px', fontWeight:500, cursor:'pointer', fontFamily:"'Noto Sans JP', sans-serif" }} onClick={() => setSelectedDay(null)}>All Days</button>
+          {days.map(d => (
+            <button key={d} style={{ padding:'8px 16px', borderRadius:'20px', border: selectedDay === d ? `2px solid ${C.gold}` : `2px solid ${C.borderMid}`, background: selectedDay === d ? C.gold : 'transparent', color: selectedDay === d ? C.dark : C.textLight, fontSize:'13px', fontWeight:500, cursor:'pointer', fontFamily:"'Noto Sans JP', sans-serif" }} onClick={() => setSelectedDay(d)}>Day {d}</button>
+          ))}
+        </div>
+        {viewMode === 'compare' && (
+          <div>
+            {filteredGroups.map(grp => (
+              <ComparisonTable key={grp.id} groupId={grp.id} grammarData={grammarData} grammarGroups={grammarGroups} />
+            ))}
+          </div>
+        )}
+        {viewMode === 'list' && filtered.map(g => (
+          <div key={g.id}
+            style={{ ...S.card, cursor:'pointer', ...(expanded === g.id ? { boxShadow:'0 4px 20px rgba(44,36,32,0.1)' } : {}) }}
+            onClick={() => setExpanded(expanded === g.id ? null : g.id)}>
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start' }}>
+              <div>
+                <p style={{ fontSize:'20px', fontWeight:700, color:C.dark, margin:'0 0 4px' }}>{g.title}</p>
+                <p style={{ fontSize:'14px', color:C.textMid, margin:'0 0 14px', lineHeight:1.5 }}>{g.meaning}</p>
+              </div>
+              <span style={{ fontSize:'20px', color:C.gold, transform: expanded === g.id ? 'rotate(180deg)' : 'rotate(0)', transition:'transform 0.25s ease' }}>▾</span>
+            </div>
+            <div>
+              <span style={S.tag(C.gold, C.dark)}>Week {g.week}</span>
+              <span style={S.tag()}>Day {g.day}</span>
+              <span style={S.tag('#E8E0D4', C.textMid)}>{grammarGroups.find(gr => gr.id === g.group_id)?.label.split('·')[0]?.trim()}</span>
+            </div>
+            {expanded === g.id && (
+              <div style={{ marginTop:'16px' }}>
+                <p style={S.sectionTitle}>Formation</p>
+                {(g.formation_list || []).map((f, i) => (
+                  <div key={i} style={{ fontSize:'14px', color:C.darkAlt, padding:'6px 0', borderBottom:`1px dashed ${C.borderLight}`, lineHeight:1.5 }}>{f}</div>
+                ))}
+                <p style={S.sectionTitle}>Examples</p>
+                {(g.examples || []).map((ex, i) => (
+                  <div key={i} style={{ background:'#FAF7F3', borderRadius:'10px', padding:'12px 14px', marginBottom:'8px', borderLeft:`3px solid ${C.gold}` }}>
+                    <p style={{ fontSize:'16px', fontWeight:500, color:C.dark, margin:'0 0 4px' }}>{ex.jp}</p>
+                    <p style={{ fontSize:'13px', color:C.textLight, margin:0, fontStyle:'italic' }}>{ex.en}</p>
+                  </div>
+                ))}
+                {g.notes && (<>
+                  <p style={S.sectionTitle}>Notes</p>
+                  <p style={{ fontSize:'14px', color:C.textMid, lineHeight:1.6, margin:0 }}>{g.notes}</p>
+                </>)}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  function QuizPage({ level }) {
+    const { data: grammarData, loading: grammarLoading } = useGrammarPoints({ level });
+    const { groups: grammarGroups, loading: groupsLoading } = useGrammarGroups(level);
+    const { data: allQuizQuestions, loading: quizLoading } = useQuizQuestions(null, level);
+    const { saveResult } = useQuizResults();
+    const { recordStudy } = useStreak();
+
+    const [mode, setMode] = useState(null);
+    const [selectedGroup, setSelectedGroup] = useState(null);
+    const [questions, setQuestions] = useState([]);
+    const [currentQ, setCurrentQ] = useState(0);
+    const [selected, setSelected] = useState(null);
+    const [score, setScore] = useState(0);
+    const [finished, setFinished] = useState(false);
+    const [answers, setAnswers] = useState([]);
+
+    if (grammarLoading || groupsLoading || quizLoading) return <LoadingSpinner message="Loading quiz..." />;
+    if (grammarData.length === 0) {
+      return (
+        <div style={{ textAlign:'center', padding:'60px 20px' }}>
+          <p style={{ fontSize:'48px', margin:'0 0 16px' }}>📭</p>
+          <p style={{ fontSize:'18px', fontWeight:600, color:C.dark, margin:'0 0 8px' }}>No {level} quiz data yet</p>
+          <p style={{ fontSize:'14px', color:C.textMid }}>Add grammar points first, then quizzes will be generated automatically.</p>
+        </div>
+      );
+    }
+
+    const generateGroupQuiz = (groupId) => {
+      const items = grammarData.filter(g => g.group_id === groupId);
+      if (items.length < 2) return [];
+      const qs = [];
+      items.forEach(item => {
+        (item.examples || []).forEach(ex => {
+          const pattern = item.title.replace(/[〜～]/g, '');
+          const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const blanked = ex.jp.replace(new RegExp(escaped), '＿＿');
+          if (blanked !== ex.jp) {
+            const opts = items.map(i => i.title.replace(/[〜～]/g, ''));
+            const correctIdx = opts.indexOf(pattern);
+            qs.push({
+              id: `${item.id}-${ex.jp}`,
+              question: `${blanked}\n${ex.en}`,
+              options: opts, correct: correctIdx,
+              grammar: item.title, groupId,
+            });
+          }
+        });
+      });
+      return qs;
+    };
+
+    const getStoredQuestions = (groupId = null) => {
+      let qs = allQuizQuestions;
+      if (groupId) qs = qs.filter(q => q.group_id === groupId);
+      return qs.map(q => ({
+        id: q.id, question: q.question, options: q.options,
+        correct: q.correct_index, grammar: '', groupId: q.group_id,
+      }));
+    };
+
+    const startGroupQuiz = (groupId) => {
+      setSelectedGroup(groupId);
+      let qs = generateGroupQuiz(groupId);
+      if (qs.length === 0) qs = getStoredQuestions(groupId);
+      if (qs.length === 0) qs = getStoredQuestions();
+      setQuestions(qs); setMode('group');
+      setCurrentQ(0); setSelected(null); setScore(0); setFinished(false); setAnswers([]);
+    };
+    const startRandomQuiz = () => {
+      let qs = getStoredQuestions();
+      if (qs.length === 0) {
+        grammarGroups.forEach(grp => { qs = [...qs, ...generateGroupQuiz(grp.id)]; });
+      }
+      qs = qs.sort(() => Math.random() - 0.5);
+      setQuestions(qs); setMode('random');
+      setCurrentQ(0); setSelected(null); setScore(0); setFinished(false); setAnswers([]);
+    };
+    const resetQuiz = () => {
+      setMode(null); setSelectedGroup(null); setQuestions([]);
+      setCurrentQ(0); setSelected(null); setScore(0); setFinished(false); setAnswers([]);
+    };
+
+    if (mode === null) {
+      return (
+        <div>
+          <div style={{ ...S.card, textAlign:'center', padding:'28px 20px', background:`linear-gradient(135deg, ${C.dark} 0%, ${C.darkAlt} 100%)`, color:C.bg }}>
+            <p style={{ fontSize:'24px', fontWeight:700, margin:'0 0 6px' }}>Choose Quiz Mode</p>
+            <p style={{ fontSize:'13px', color:C.textMuted, margin:0 }}>Test your {level} grammar knowledge</p>
+          </div>
+          <div style={S.card}>
+            <div style={{ display:'flex', alignItems:'center', gap:'10px', marginBottom:'14px' }}>
+              <span style={{ fontSize:'24px' }}>⚖</span>
+              <div>
+                <p style={{ fontSize:'16px', fontWeight:600, color:C.dark, margin:0 }}>Similar Patterns Quiz</p>
+                <p style={{ fontSize:'13px', color:C.textMid, margin:'2px 0 0' }}>Wrong answers are always similar patterns</p>
+              </div>
+            </div>
+            {grammarGroups.map(grp => {
+              const count = grammarData.filter(g => g.group_id === grp.id).length;
+              return (
+                <button key={grp.id} onClick={() => startGroupQuiz(grp.id)}
+                  style={{ display:'flex', justifyContent:'space-between', alignItems:'center', width:'100%', padding:'14px 16px', marginBottom:'8px', borderRadius:'10px', border:`1px solid ${C.borderMid}`, background:'#FAF7F3', cursor:'pointer', textAlign:'left', fontFamily:"'Noto Sans JP', sans-serif" }}>
+                  <div>
+                    <p style={{ fontSize:'14px', fontWeight:600, color:C.dark, margin:0 }}>{grp.label}</p>
+                    <p style={{ fontSize:'12px', color:C.textMid, margin:'2px 0 0' }}>Week {grp.week} · Day {grp.day}</p>
+                  </div>
+                  <span style={{ fontSize:'12px', color:C.textLight, background:C.goldLight, padding:'4px 10px', borderRadius:'12px' }}>{count} patterns</span>
+                </button>
+              );
+            })}
+          </div>
+          <div style={{ ...S.card, cursor:'pointer' }} onClick={startRandomQuiz}>
+            <div style={{ display:'flex', alignItems:'center', gap:'10px' }}>
+              <span style={{ fontSize:'24px' }}>🎲</span>
+              <div>
+                <p style={{ fontSize:'16px', fontWeight:600, color:C.dark, margin:0 }}>Mixed Quiz</p>
+                <p style={{ fontSize:'13px', color:C.textMid, margin:'2px 0 0' }}>Random questions across all {level} grammar</p>
+              </div>
+              <span style={{ marginLeft:'auto', fontSize:'20px', color:C.gold }}>→</span>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const q = questions[currentQ];
+    const progress = ((currentQ + (selected !== null ? 1 : 0)) / questions.length) * 100;
+
+    const handleSelect = (i) => {
+      if (selected !== null) return;
+      setSelected(i);
+      const isCorrect = i === q.correct;
+      if (isCorrect) setScore(score + 1);
+      setAnswers([...answers, { qId: q.id, correct: isCorrect }]);
+    };
+    const next = () => {
+      if (currentQ < questions.length - 1) { setCurrentQ(currentQ + 1); setSelected(null); }
+      else {
+        setFinished(true);
+        saveResult({ quizMode: mode, groupId: selectedGroup, totalQuestions: questions.length, correctAnswers: score, answers });
+        recordStudy('quiz');
+      }
+    };
+
+    if (finished) {
+      const pct = Math.round((score / questions.length) * 100);
+      return (
+        <div style={{ ...S.card, textAlign:'center', padding:'40px 24px' }}>
+          <div style={{ fontSize:'56px', marginBottom:'12px' }}>{pct >= 80 ? '🎉' : pct >= 50 ? '📚' : '💪'}</div>
+          <p style={{ fontSize:'32px', fontWeight:700, color:C.dark, margin:'0 0 4px' }}>{score}/{questions.length}</p>
+          <p style={{ fontSize:'14px', color:C.textLight, margin:'0 0 6px' }}>{mode === 'group' ? grammarGroups.find(g => g.id === selectedGroup)?.label : 'Mixed Quiz'}</p>
+          <p style={{ fontSize:'14px', color:C.textMid, margin:'0 0 24px' }}>{pct >= 80 ? 'Excellent!' : pct >= 50 ? 'Good effort, keep studying!' : 'Keep practicing!'}</p>
+          <div style={{ marginBottom:'24px' }}>
+            {answers.map((a, i) => (<span key={i} style={{ display:'inline-block', width:'12px', height:'12px', borderRadius:'50%', background: a.correct ? C.green : C.red, margin:'0 4px' }} />))}
+          </div>
+          <div style={{ display:'flex', gap:'10px', justifyContent:'center' }}>
+            <button onClick={resetQuiz} style={S.btn(C.goldLight, C.textLight)}>← Back to Modes</button>
+            <button onClick={() => { setCurrentQ(0); setSelected(null); setScore(0); setFinished(false); setAnswers([]); }} style={S.btn(C.dark, C.bg)}>Try Again</button>
+          </div>
+        </div>
+      );
+    }
+    if (!q) return <p style={{ textAlign:'center', color:C.textMid, padding:'40px' }}>No questions available for this group yet.</p>;
+
+    return (
+      <div>
+        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'8px' }}>
+          <button onClick={resetQuiz} style={{ background:'none', border:'none', color:C.textLight, fontSize:'13px', cursor:'pointer', fontFamily:"'Noto Sans JP', sans-serif", padding:0 }}>← Modes</button>
+          <span style={{ fontSize:'13px', color:C.textLight }}>{mode === 'group' ? '⚖ Similar' : '🎲 Mixed'} · Q{currentQ + 1}/{questions.length} · {score} correct</span>
+        </div>
+        <div style={{ height:'6px', borderRadius:'3px', background:'#EDE6DC', overflow:'hidden', marginBottom:'20px' }}>
+          <div style={{ height:'100%', width:`${progress}%`, background:`linear-gradient(90deg, ${C.gold}, ${C.textLight})`, borderRadius:'3px', transition:'width 0.4s ease' }} />
+        </div>
+        <div style={S.card}>
+          {q.grammar && <span style={S.tag()}>{q.grammar}</span>}
+          <p style={{ fontSize:'18px', fontWeight:600, color:C.dark, margin:'12px 0 20px', lineHeight:1.6, whiteSpace:'pre-line' }}>{q.question}</p>
+          {q.options.map((opt, i) => {
+            let state = 'unanswered';
+            if (selected !== null) { if (i === q.correct) state = 'correct'; else if (i === selected) state = 'wrong'; }
+            return (
+              <button key={i} onClick={() => handleSelect(i)}
+                style={{ display:'block', width:'100%', padding:'16px 18px', marginBottom:'10px', borderRadius:'12px', fontSize:'16px', textAlign:'left', fontFamily:"'Noto Sans JP', sans-serif", color:C.dark, cursor: state === 'unanswered' ? 'pointer' : 'default', border: state === 'correct' ? `2px solid ${C.green}` : state === 'wrong' ? `2px solid ${C.red}` : `2px solid ${C.borderMid}`, background: state === 'correct' ? C.greenBg : state === 'wrong' ? C.redBg : C.surface, fontWeight: state === 'correct' ? 600 : 400, boxSizing:'border-box' }}>{opt}</button>
+            );
+          })}
+          {selected !== null && (
+            <div style={{ textAlign:'right', marginTop:'8px' }}>
+              <button onClick={next} style={S.btn(C.dark, C.bg)}>{currentQ < questions.length - 1 ? 'Next →' : 'See Results'}</button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  function CardsPage({ level }) {
+    const { data: grammarData, loading: grammarLoading } = useGrammarPoints({ level });
+    const { groups: grammarGroups } = useGrammarGroups(level);
+    const { data: conjunctions, loading: conjLoading } = useConjunctions();
+    const { markCard, getMarkLevel } = useCardMarks();
+    const { recordStudy } = useStreak();
+
+    const [deckMode, setDeckMode] = useState(null);
+    const [current, setCurrent] = useState(0);
+    const [revealStep, setRevealStep] = useState(0);
+    const [sessionStats, setSessionStats] = useState({ 0:0, 1:0, 2:0, 3:0, 4:0, 5:0 });
+    const [showMarkPanel, setShowMarkPanel] = useState(false);
+
+    if (grammarLoading || conjLoading) return <LoadingSpinner message="Loading cards..." />;
+
+    const getDeck = () => {
+      if (!deckMode) return [];
+      if (deckMode === 'all') return grammarData;
+      if (deckMode === 'conjunctions') return conjunctions.map(c => ({
+        id: c.id, title: c.kana, meaning: c.meaning, kanji: c.kanji, type: 'conjunction',
+      }));
+      if (deckMode.startsWith('group:')) {
+        const gId = deckMode.split(':')[1];
+        return grammarData.filter(g => g.group_id === gId);
+      }
+      return grammarData;
+    };
+    const deck = getDeck();
+    const card = deck[current];
+    const getHints = (c) => {
+      if (!c) return [];
+      if (c.type === 'conjunction') return [{ label:'Meaning', content:c.meaning }];
+      const hints = [{ label:'Meaning', content:c.meaning }];
+      if (c.nuance) hints.push({ label:'Nuance', content:c.nuance });
+      if (c.formation_list?.length) hints.push({ label:'Formation', content:c.formation_list.join('\n') });
+      if (c.examples?.[0]) hints.push({ label:'Example (JP)', content:c.examples[0].jp });
+      if (c.examples?.[0]) hints.push({ label:'Example (EN)', content:c.examples[0].en });
+      if (c.examples?.[1]) hints.push({ label:'Example 2 (JP)', content:c.examples[1].jp });
+      if (c.examples?.[1]) hints.push({ label:'Example 2 (EN)', content:c.examples[1].en });
+      if (c.notes) hints.push({ label:'Notes', content:c.notes });
+      return hints;
+    };
+    const hints = getHints(card);
+    const totalHints = hints.length;
+    const allRevealed = revealStep >= totalHints;
+    const revealNext = () => { if (revealStep < totalHints) setRevealStep(revealStep + 1); };
+    const handleMark = async (markLevel) => {
+      const type = card.type === 'conjunction' ? 'conjunction' : 'grammar';
+      await markCard(type, card.id, markLevel);
+      setSessionStats({ ...sessionStats, [markLevel]: sessionStats[markLevel] + 1 });
+      setRevealStep(0);
+      setShowMarkPanel(false);
+      recordStudy('flashcard');
+      setTimeout(() => { setCurrent(current < deck.length - 1 ? current + 1 : 0); }, 150);
+    };
+    const resetDeck = () => {
+      setDeckMode(null); setCurrent(0); setRevealStep(0); setShowMarkPanel(false);
+      setSessionStats({ 0:0, 1:0, 2:0, 3:0, 4:0, 5:0 });
+    };
+
+    if (deckMode === null) {
+      return (
+        <div>
+          <div style={{ ...S.card, textAlign:'center', padding:'28px 20px', background:`linear-gradient(135deg, ${C.dark} 0%, ${C.darkAlt} 100%)`, color:C.bg }}>
+            <p style={{ fontSize:'24px', fontWeight:700, margin:'0 0 6px' }}>Choose Deck</p>
+            <p style={{ fontSize:'13px', color:C.textMuted, margin:0 }}>{level} progressive reveal flashcards</p>
+          </div>
+          {grammarData.length > 0 && (
+            <div style={{ ...S.card, cursor:'pointer' }} onClick={() => setDeckMode('all')}>
+              <div style={{ display:'flex', alignItems:'center', gap:'10px' }}>
+                <span style={{ fontSize:'24px' }}>📚</span>
+                <div>
+                  <p style={{ fontSize:'16px', fontWeight:600, color:C.dark, margin:0 }}>All {level} Grammar</p>
+                  <p style={{ fontSize:'13px', color:C.textMid, margin:'2px 0 0' }}>{grammarData.length} cards</p>
+                </div>
+                <span style={{ marginLeft:'auto', fontSize:'20px', color:C.gold }}>→</span>
+              </div>
+            </div>
+          )}
+          {grammarGroups.length > 0 && (
+            <div style={S.card}>
+              <div style={{ display:'flex', alignItems:'center', gap:'10px', marginBottom:'14px' }}>
+                <span style={{ fontSize:'24px' }}>⚖</span>
+                <div>
+                  <p style={{ fontSize:'16px', fontWeight:600, color:C.dark, margin:0 }}>By Group</p>
+                  <p style={{ fontSize:'13px', color:C.textMid, margin:'2px 0 0' }}>Study similar patterns together</p>
+                </div>
+              </div>
+              {grammarGroups.map(grp => {
+                const count = grammarData.filter(g => g.group_id === grp.id).length;
+                return (
+                  <button key={grp.id} onClick={() => setDeckMode(`group:${grp.id}`)}
+                    style={{ display:'flex', justifyContent:'space-between', alignItems:'center', width:'100%', padding:'14px 16px', marginBottom:'8px', borderRadius:'10px', border:`1px solid ${C.borderMid}`, background:'#FAF7F3', cursor:'pointer', textAlign:'left', fontFamily:"'Noto Sans JP', sans-serif" }}>
+                    <div>
+                      <p style={{ fontSize:'14px', fontWeight:600, color:C.dark, margin:0 }}>{grp.label}</p>
+                      <p style={{ fontSize:'12px', color:C.textMid, margin:'2px 0 0' }}>Week {grp.week} · Day {grp.day}</p>
+                    </div>
+                    <span style={{ fontSize:'12px', color:C.textLight, background:C.goldLight, padding:'4px 10px', borderRadius:'12px' }}>{count} cards</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <div style={{ ...S.card, cursor:'pointer' }} onClick={() => setDeckMode('conjunctions')}>
+            <div style={{ display:'flex', alignItems:'center', gap:'10px' }}>
+              <span style={{ fontSize:'24px' }}>🔗</span>
+              <div>
+                <p style={{ fontSize:'16px', fontWeight:600, color:C.dark, margin:0 }}>Conjunctions</p>
+                <p style={{ fontSize:'13px', color:C.textMid, margin:'2px 0 0' }}>{conjunctions.length} cards</p>
+              </div>
+              <span style={{ marginLeft:'auto', fontSize:'20px', color:C.gold }}>→</span>
+            </div>
+          </div>
+          {grammarData.length === 0 && (
+            <div style={{ textAlign:'center', padding:'20px' }}>
+              <p style={{ fontSize:'14px', color:C.textMid }}>No {level} grammar cards yet. Add data via SQL in Supabase.</p>
+            </div>
+          )}
+        </div>
+      );
+    }
+    if (!card) return null;
+    const isGrammar = card.type !== 'conjunction';
+    const total = Object.values(sessionStats).reduce((a, b) => a + b, 0);
+    const existingMark = getMarkLevel(isGrammar ? 'grammar' : 'conjunction', card.id);
+
+    return (
+      <div>
+        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'12px' }}>
+          <button onClick={resetDeck} style={{ background:'none', border:'none', color:C.textLight, fontSize:'13px', cursor:'pointer', fontFamily:"'Noto Sans JP', sans-serif", padding:0 }}>← Decks</button>
+          <span style={{ fontSize:'13px', color:C.textLight }}>Card {current + 1} / {deck.length}</span>
+        </div>
+        {total > 0 && (
+          <div style={{ display:'flex', gap:'4px', marginBottom:'14px', flexWrap:'wrap' }}>
+            {Object.entries(MARKING).map(([k, m]) => {
+              const count = sessionStats[k];
+              if (count === 0) return null;
+              return (<span key={k} style={{ display:'inline-flex', alignItems:'center', gap:'4px', padding:'3px 8px', borderRadius:'12px', fontSize:'11px', fontWeight:600, background:m.lightBg, color:m.text, border:`1px solid ${m.border}` }}>{m.icon} {count}</span>);
+            })}
+          </div>
+        )}
+        {existingMark !== null && existingMark !== undefined && (
+          <div style={{ display:'flex', alignItems:'center', gap:'6px', marginBottom:'10px', padding:'6px 12px', borderRadius:'8px', fontSize:'12px', background: MARKING[existingMark]?.lightBg, border:`1px solid ${MARKING[existingMark]?.border}`, color: MARKING[existingMark]?.text, fontWeight:500 }}>
+            <span>{MARKING[existingMark]?.icon}</span> Current mark: {MARKING[existingMark]?.label}
+          </div>
+        )}
+        <div style={{ ...S.card, padding:'28px 24px', textAlign:'center', background: revealStep === 0 ? C.surface : `linear-gradient(180deg, ${C.surface} 0%, #FAF7F3 100%)`, border:`2px solid ${revealStep > 0 ? C.gold : C.borderLight}`, transition:'all 0.3s ease' }}>
+          {isGrammar && <span style={{ ...S.tag(C.gold, C.dark), marginBottom:'12px' }}>Week {card.week} · Day {card.day}</span>}
+          {!isGrammar && <span style={{ ...S.tag(), marginBottom:'12px' }}>Conjunction</span>}
+          <p style={{ fontSize:'28px', fontWeight:700, margin:'0 0 4px', color:C.dark }}>{card.title}</p>
+          {card.kanji && <p style={{ fontSize:'16px', color:C.textLight, margin:'0 0 8px' }}>{card.kanji}</p>}
+          <div style={{ display:'flex', justifyContent:'center', gap:'6px', margin:'16px 0' }}>
+            {hints.map((_, i) => (<div key={i} style={{ width:'8px', height:'8px', borderRadius:'50%', background: i < revealStep ? C.gold : '#E0D8CE', transition:'background 0.3s ease' }} />))}
+          </div>
+          {revealStep > 0 && (
+            <div style={{ textAlign:'left', width:'100%', marginTop:'8px' }}>
+              {hints.slice(0, revealStep).map((hint, i) => (
+                <div key={i} style={{ background: i === revealStep - 1 ? C.goldLight : '#FAF7F3', borderRadius:'10px', padding:'12px 14px', marginBottom:'8px', borderLeft:`3px solid ${i === revealStep - 1 ? C.gold : '#D4C9BA'}`, animation: i === revealStep - 1 ? 'fadeIn 0.3s ease' : 'none' }}>
+                  <p style={{ fontSize:'10px', fontWeight:700, color:C.textMuted, textTransform:'uppercase', letterSpacing:'1px', margin:'0 0 4px' }}>{hint.label}</p>
+                  <p style={{ fontSize: hint.label.includes('Example') ? '16px' : '14px', fontWeight: hint.label === 'Meaning' ? 600 : 400, color:C.dark, margin:0, lineHeight:1.6, whiteSpace:'pre-line', fontStyle: hint.label.includes('EN') || hint.label === 'Nuance' ? 'italic' : 'normal' }}>{hint.content}</p>
+                </div>
+              ))}
+            </div>
+          )}
+          {!allRevealed && (
+            <button onClick={revealNext}
+              style={{ marginTop:'12px', padding:'12px 32px', borderRadius:'12px', border:`2px solid ${C.gold}`, background: revealStep === 0 ? C.gold : 'transparent', color: revealStep === 0 ? C.dark : C.gold, fontSize:'14px', fontWeight:600, cursor:'pointer', fontFamily:"'Noto Sans JP', sans-serif", transition:'all 0.2s ease' }}>
+              {revealStep === 0 ? 'Reveal Hint' : `Next Hint (${revealStep}/${totalHints})`}
+            </button>
+          )}
+          {revealStep > 0 && !allRevealed && (
+            <button onClick={() => setRevealStep(totalHints)}
+              style={{ marginTop:'8px', marginLeft:'8px', padding:'12px 24px', borderRadius:'12px', border:'none', background:C.dark, color:C.bg, fontSize:'13px', fontWeight:500, cursor:'pointer', fontFamily:"'Noto Sans JP', sans-serif" }}>Show All</button>
+          )}
+        </div>
+        {revealStep > 0 && (
+          <div style={{ marginTop:'4px' }}>
+            {!showMarkPanel ? (
+              <button onClick={() => setShowMarkPanel(true)}
+                style={{ width:'100%', padding:'14px', borderRadius:'12px', border:`2px solid ${C.borderMid}`, background:C.surface, fontSize:'14px', fontWeight:600, cursor:'pointer', fontFamily:"'Noto Sans JP', sans-serif", color:C.dark, transition:'all 0.2s ease' }}>Mark & Next →</button>
+            ) : (
+              <div style={{ ...S.card, padding:'16px' }}>
+                <p style={{ fontSize:'12px', fontWeight:600, color:C.textMuted, textTransform:'uppercase', letterSpacing:'1px', margin:'0 0 12px', textAlign:'center' }}>How well do you know this?</p>
+                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'8px' }}>
+                  {Object.entries(MARKING).map(([k, m]) => (
+                    <button key={k} onClick={() => handleMark(Number(k))}
+                      style={{ display:'flex', alignItems:'center', gap:'8px', padding:'12px 14px', borderRadius:'10px', border:`2px solid ${m.border}`, background:m.lightBg, cursor:'pointer', fontFamily:"'Noto Sans JP', sans-serif", transition:'all 0.15s ease' }}>
+                      <span style={{ width:'28px', height:'28px', borderRadius:'50%', background:m.bg, color:'#fff', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'14px', flexShrink:0 }}>{m.icon}</span>
+                      <span style={{ fontSize:'12px', fontWeight:600, color:m.text, textAlign:'left', lineHeight:1.3 }}>{m.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  function ProgressPage({ level }) {
+    const { data: grammarData, loading: grammarLoading } = useGrammarPoints({ level });
+    const { groups: grammarGroups } = useGrammarGroups(level);
+    const { getStats, loading: marksLoading, getMarkLevel } = useCardMarks();
+    const { history, fetchHistory } = useQuizResults();
+    const { streak, weekDays, fetchStreak } = useStreak();
+
+    useEffect(() => { fetchHistory(); fetchStreak(); }, [fetchHistory, fetchStreak]);
+
+    if (grammarLoading || marksLoading) return <LoadingSpinner message="Loading stats..." />;
+    if (grammarData.length === 0) {
+      return (
+        <div style={{ textAlign:'center', padding:'60px 20px' }}>
+          <p style={{ fontSize:'48px', margin:'0 0 16px' }}>📭</p>
+          <p style={{ fontSize:'18px', fontWeight:600, color:C.dark, margin:'0 0 8px' }}>No {level} progress yet</p>
+          <p style={{ fontSize:'14px', color:C.textMid }}>Add grammar data and start studying to see your progress here.</p>
+        </div>
+      );
+    }
+    const stats = getStats();
+    const totalMarked = Object.values(stats).reduce((a, b) => a + b, 0);
+    const needsReview = (stats[2] || 0) + (stats[3] || 0) + (stats[4] || 0) + (stats[5] || 0);
+    let quizAccuracy = 0;
+    if (history.length > 0) {
+      const totalCorrect = history.reduce((sum, h) => sum + h.correct_answers, 0);
+      const totalQuestions = history.reduce((sum, h) => sum + h.total_questions, 0);
+      quizAccuracy = totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 0;
+    }
+    const weekNumbers = [...new Set(grammarData.map(g => g.week))].sort();
+    const weekProgress = weekNumbers.map(w => {
+      const weekItems = grammarData.filter(g => g.week === w);
+      const markedItems = weekItems.filter(g => {
+        const ml = getMarkLevel('grammar', g.id);
+        return ml !== null && ml !== undefined;
+      });
+      const progress = weekItems.length > 0 ? Math.round((markedItems.length / weekItems.length) * 100) : 0;
+      const labels = [...new Set(weekItems.map(g => {
+        const grp = grammarGroups.find(gr => gr.id === g.group_id);
+        return grp?.label?.split('·')[0]?.trim() || g.title;
+      }))].join(' · ');
+      return { week: w, label: labels, progress };
+    });
+
+    return (
+      <div>
+        <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:'12px', marginBottom:'20px' }}>
+          {[
+            { val: String(totalMarked || grammarData.length), label:'Points Studied', color:C.gold },
+            { val: history.length > 0 ? `${quizAccuracy}%` : '—', label:'Quiz Accuracy', color:C.green },
+            { val: String(needsReview), label:'Needs Review', color:C.red },
+          ].map((s, i) => (
+            <div key={i} style={S.card}>
+              <p style={{ fontSize:'36px', fontWeight:700, color:s.color, margin:'0 0 4px' }}>{s.val}</p>
+              <p style={{ fontSize:'12px', color:C.textLight, textTransform:'uppercase', letterSpacing:'1px', margin:0 }}>{s.label}</p>
+            </div>
+          ))}
+        </div>
+
+        <div style={S.card}>
+          <p style={{ fontSize:'16px', fontWeight:600, color:C.dark, margin:'0 0 16px' }}>Weekly Progress</p>
+          {weekProgress.map(w => (
+            <div key={w.week} style={{ display:'flex', alignItems:'center', gap:'12px', padding:'14px 0', borderBottom:`1px solid ${C.border}` }}>
+              <div style={{ minWidth:'60px' }}><span style={{ fontSize:'13px', fontWeight:600, color:C.dark }}>Week {w.week}</span></div>
+              <div style={{ flex:1, height:'8px', borderRadius:'4px', background:'#EDE6DC', overflow:'hidden' }}>
+                <div style={{ height:'100%', width:`${w.progress}%`, background: w.progress === 100 ? C.green : `linear-gradient(90deg, ${C.gold}, ${C.textLight})`, borderRadius:'4px', transition:'width 0.4s ease' }} />
+              </div>
+              <span style={{ fontSize:'13px', fontWeight:500, color:C.textLight, minWidth:'36px', textAlign:'right' }}>{w.progress}%</span>
+            </div>
+          ))}
+        </div>
+
+        <div style={S.card}>
+          <p style={{ fontSize:'16px', fontWeight:600, color:C.dark, margin:'0 0 12px' }}>Group Mastery</p>
+          {grammarGroups.map(grp => {
+            const items = grammarData.filter(g => g.group_id === grp.id);
+            return (
+              <div key={grp.id} style={{ marginBottom:'16px' }}>
+                <p style={{ fontSize:'13px', fontWeight:600, color:C.textLight, margin:'0 0 8px' }}>{grp.label}</p>
+                <div style={{ display:'flex', gap:'8px', flexWrap:'wrap' }}>
+                  {items.map(g => {
+                    const markLevel = getMarkLevel('grammar', g.id) ?? 0;
+                    const m = MARKING[markLevel];
+                    return (
+                      <span key={g.id} style={{ display:'inline-flex', alignItems:'center', gap:'5px', padding:'6px 12px', borderRadius:'8px', fontSize:'13px', fontWeight:500, background:m.lightBg, border:`1px solid ${m.border}`, color:m.text }}>
+                        <span style={{ fontSize:'12px' }}>{m.icon}</span> {g.title}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+          <div style={{ display:'flex', gap:'10px', marginTop:'12px', flexWrap:'wrap', fontSize:'11px' }}>
+            {Object.entries(MARKING).map(([k, m]) => (
+              <span key={k} style={{ display:'inline-flex', alignItems:'center', gap:'3px', color:m.text }}>
+                <span style={{ width:'10px', height:'10px', borderRadius:'50%', background:m.bg, display:'inline-block' }} />
+                {m.label}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {history.length > 0 && (
+          <div style={S.card}>
+            <p style={{ fontSize:'16px', fontWeight:600, color:C.dark, margin:'0 0 12px' }}>Recent Quizzes</p>
+            {history.slice(0, 5).map((h, i) => {
+              const pct = Math.round((h.correct_answers / h.total_questions) * 100);
+              return (
+                <div key={h.id || i} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'12px 0', borderBottom:`1px solid ${C.border}` }}>
+                  <div>
+                    <p style={{ fontSize:'14px', fontWeight:500, color:C.dark, margin:0 }}>{h.quiz_mode === 'group' ? '⚖ Similar' : '🎲 Mixed'} Quiz</p>
+                    <p style={{ fontSize:'12px', color:C.textMid, margin:'2px 0 0' }}>{new Date(h.completed_at).toLocaleDateString()}</p>
+                  </div>
+                  <div style={{ textAlign:'right' }}>
+                    <p style={{ fontSize:'16px', fontWeight:700, margin:0, color: pct >= 80 ? C.green : pct >= 50 ? C.gold : C.red }}>{h.correct_answers}/{h.total_questions}</p>
+                    <p style={{ fontSize:'11px', color:C.textMid, margin:0 }}>{pct}%</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div style={{ ...S.card, background:`linear-gradient(135deg, ${C.dark} 0%, ${C.darkAlt} 100%)`, color:C.bg }}>
+          <p style={{ fontSize:'16px', fontWeight:600, margin:'0 0 8px' }}>Study Streak</p>
+          <div style={{ display:'flex', gap:'8px', marginBottom:'8px' }}>
+            {(weekDays.length > 0 ? weekDays : ['M','T','W','T','F','S','S'].map(d => ({ day:d, studied:false }))).map((d, i) => (
+              <div key={i} style={{ width:'32px', height:'32px', borderRadius:'50%', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'11px', fontWeight:600, background: d.studied ? C.gold : 'rgba(196,168,130,0.2)', color: d.studied ? C.dark : C.textLight }}>{d.day}</div>
+            ))}
+          </div>
+          <p style={{ fontSize:'13px', color:C.textMuted, margin:0 }}>{streak > 0 ? `${streak} day streak! Keep it going` : 'Start studying to build your streak!'}</p>
+        </div>
+
+        {totalMarked > 0 && (
+          <div style={S.card}>
+            <p style={{ fontSize:'16px', fontWeight:600, color:C.dark, margin:'0 0 12px' }}>Marking Breakdown</p>
+            {Object.entries(MARKING).map(([k, m]) => {
+              const count = stats[k] || 0;
+              if (count === 0 && Number(k) === 0) return null;
+              const pct = totalMarked > 0 ? Math.round((count / totalMarked) * 100) : 0;
+              return (
+                <div key={k} style={{ display:'flex', alignItems:'center', gap:'10px', marginBottom:'10px' }}>
+                  <span style={{ width:'28px', height:'28px', borderRadius:'50%', background:m.bg, color:'#fff', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'13px', flexShrink:0 }}>{m.icon}</span>
+                  <div style={{ flex:1 }}>
+                    <div style={{ display:'flex', justifyContent:'space-between', marginBottom:'4px' }}>
+                      <span style={{ fontSize:'13px', fontWeight:500, color:m.text }}>{m.label}</span>
+                      <span style={{ fontSize:'12px', color:C.textMid }}>{count}</span>
+                    </div>
+                    <div style={{ height:'6px', borderRadius:'3px', background:'#EDE6DC', overflow:'hidden' }}>
+                      <div style={{ height:'100%', width:`${pct}%`, background:m.bg, borderRadius:'3px', transition:'width 0.4s ease' }} />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // =====================================================================
+  //  Root
+  // =====================================================================
+  function App() {
+    const { session, loading, signIn, signOut } = useAuth();
+    const [activeTab, setActiveTab] = useState('grammar');
+    const [selectedLevel, setSelectedLevel] = useState(null);
+
+    if (loading) {
+      return (
+        <div style={{ minHeight:'100vh', background:'#2C2420', display:'flex', alignItems:'center', justifyContent:'center' }}>
+          <LoadingSpinner message="Starting up..." />
+        </div>
+      );
+    }
+    if (!session) return <Auth onSignIn={signIn} />;
+    if (!selectedLevel) return <LevelSelector onSelect={setSelectedLevel} onSignOut={signOut} />;
+
+    return (
+      <Layout activeTab={activeTab} onTabChange={setActiveTab} onSignOut={signOut}
+              selectedLevel={selectedLevel} onBackToLevels={() => setSelectedLevel(null)}>
+        {activeTab === 'grammar'  && <GrammarPage  level={selectedLevel} />}
+        {activeTab === 'quiz'     && <QuizPage     level={selectedLevel} />}
+        {activeTab === 'cards'    && <CardsPage    level={selectedLevel} />}
+        {activeTab === 'progress' && <ProgressPage level={selectedLevel} />}
+      </Layout>
+    );
+  }
+
+  // Replace boot screen with React tree
+  const rootEl = document.getElementById('root');
+  rootEl.innerHTML = '';
+  ReactDOM.createRoot(rootEl).render(<React.StrictMode><App /></React.StrictMode>);
+  </script>
+</body>
+</html>
