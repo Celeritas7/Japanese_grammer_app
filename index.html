@@ -78,9 +78,9 @@
   <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
   <!-- Supabase v2 (UMD) -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <!-- Babel standalone (in-browser JSX) -->
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.23.9/babel.min.js"></script>
 </head>
 <body>
   <div id="root">
@@ -95,12 +95,12 @@
   //  N3 Grammar Master — single-file build
   //  Mirrors the React app under src/ with identical Supabase calls.
   // =====================================================================
-  const { useState, useEffect, useCallback } = React;
+  const { useState, useEffect, useCallback, useRef } = React;
 
   // ─── Supabase client ─────────────────────────────────────────────
   const SUPABASE_URL = 'https://ulgrfumbwjovbjzjiems.supabase.co';
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVsZ3JmdW1id2pvdmJqemppZW1zIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjczNzIyNjcsImV4cCI6MjA4Mjk0ODI2N30.ix5Vh4Y3GXNbQbzVtTD_WSko0L3cr5q_eCnTuDEMh7M';
-  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  let studyAccess;
 
   // ─── Constants (from src/lib/constants.js) ───────────────────────
   const MARKING = {
@@ -153,257 +153,123 @@
   // =====================================================================
   //  Hooks (from src/hooks/*)
   // =====================================================================
-  function useAuth() {
-    const [session, setSession] = useState(null);
-    const [loading, setLoading] = useState(true);
-    useEffect(() => {
-      sb.auth.getSession().then(({ data: { session } }) => {
-        setSession(session); setLoading(false);
-      });
-      const { data: { subscription } } = sb.auth.onAuthStateChange((_e, s) => {
-        setSession(s); setLoading(false);
-      });
-      return () => subscription.unsubscribe();
-    }, []);
-    const signIn = async (email, password) => {
-      const { error } = await sb.auth.signInWithPassword({ email, password });
-      return { error };
+  function useTechnicalState(){
+    const [state,setState]=useState({user:studyAccess.user(),notice:''});
+    useEffect(()=>studyAccess.subscribe(setState),[]);
+    return state;
+  }
+  function useAuth(){
+    const {user}=useTechnicalState();
+    const [loading,setLoading]=useState(true);
+    useEffect(()=>{let live=true;studyAccess.ready.finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[]);
+    const signIn=async(email,password)=>{try{await studyAccess.signIn(email,password);return{error:null};}catch(error){return{error};}};
+    const signOut=async()=>{try{await studyAccess.signOut();return{error:null};}catch(error){return{error};}};
+    return {session:user?{user}:null,user,loading,signIn,signOut};
+  }
+  function useGrammarPoints(filters={}){
+    const [data,setData]=useState([]),[loading,setLoading]=useState(true);
+    const owner=studyAccess.user()?.id,level=filters.level||null,week=filters.week||null,day=filters.day||null,groupId=filters.groupId||null;
+    useEffect(()=>{let cancelled=false;setData([]);setLoading(true);
+      studyAccess.run(db=>{let q=db.from('japanese_grammer_points').select('*, japanese_grammer_groups(label, id)')
+        .order('week',{ascending:true}).order('day',{ascending:true}).order('sort_order',{ascending:true});
+        if(level)q=q.eq('jlpt_level',level);if(week)q=q.eq('week',week);if(day)q=q.eq('day',day);if(groupId)q=q.eq('group_id',groupId);return q;
+      }).then(r=>{if(!cancelled&&studyAccess.accept(r))setData(r.data||[]);})
+        .catch(()=>{if(!cancelled)setData([]);}).finally(()=>{if(!cancelled)setLoading(false);});
+      return()=>{cancelled=true;};},[owner,level,week,day,groupId]);return{data,loading};
+  }
+  function useGrammarGroups(level=null){
+    const [groups,setGroups]=useState([]),[loading,setLoading]=useState(true);const owner=studyAccess.user()?.id;
+    useEffect(()=>{let cancelled=false;setGroups([]);setLoading(true);
+      studyAccess.run(db=>{let q=db.from('japanese_grammer_groups').select('*').order('week',{ascending:true})
+        .order('day',{ascending:true}).order('sort_order',{ascending:true});return level?q.eq('jlpt_level',level):q;})
+      .then(r=>{if(!cancelled&&studyAccess.accept(r))setGroups(r.data||[]);}).catch(()=>{if(!cancelled)setGroups([]);})
+      .finally(()=>{if(!cancelled)setLoading(false);});return()=>{cancelled=true;};},[owner,level]);return{groups,loading};
+  }
+  function useConjunctions(){
+    const [data,setData]=useState([]),[loading,setLoading]=useState(true);const owner=studyAccess.user()?.id;
+    useEffect(()=>{let cancelled=false;setData([]);
+      studyAccess.run(db=>db.from('japanese_grammer_conjunctions').select('*').order('sort_order',{ascending:true}))
+        .then(r=>{if(!cancelled&&studyAccess.accept(r))setData(r.data||[]);}).catch(()=>{if(!cancelled)setData([]);})
+        .finally(()=>{if(!cancelled)setLoading(false);});return()=>{cancelled=true;};},[owner]);return{data,loading};
+  }
+  function useQuizQuestions(groupId=null,level=null){
+    const [data,setData]=useState([]),[loading,setLoading]=useState(true);const owner=studyAccess.user()?.id;
+    useEffect(()=>{let cancelled=false;setData([]);setLoading(true);
+      studyAccess.run(db=>{let q=db.from('japanese_grammer_quiz_questions').select('*, japanese_grammer_groups(jlpt_level)').order('id',{ascending:true});return groupId?q.eq('group_id',groupId):q;})
+        .then(r=>{if(!cancelled&&studyAccess.accept(r))setData((r.data||[]).filter(q=>!level||groupId||q.japanese_grammer_groups?.jlpt_level===level));})
+        .catch(()=>{if(!cancelled)setData([]);}).finally(()=>{if(!cancelled)setLoading(false);});return()=>{cancelled=true;};},[owner,groupId,level]);return{data,loading};
+  }
+
+  function useCardMarks(){
+    const [marks,setMarks]=useState({}),[loading,setLoading]=useState(true),owner=useRef(studyAccess.user()?.id).current;
+    const fetchMarks=useCallback(async()=>{setMarks({});if(studyAccess.user()?.id!==owner){setLoading(false);return;}
+      try{const r=await studyAccess.run((db,uid)=>db.from('japanese_grammer_user_card_marks').select('*').eq('user_id',uid));
+        if(studyAccess.accept(r)){const next={};for(const row of r.data||[])next[row.grammar_point_id?'grammar:'+row.grammar_point_id:'conjunction:'+row.conjunction_id]=row.mark_level;setMarks(next);}}
+      catch{}finally{setLoading(false);}},[owner]);
+    useEffect(()=>{fetchMarks();},[fetchMarks]);
+    const markCard=async(type,itemId,level)=>{
+      if(studyAccess.user()?.id!==owner)return false;
+      const input={type,itemId,level,marked_at:new Date().toISOString()};
+      try{studyAccess.checkpoint(crypto.randomUUID(),'mark:'+type+':'+itemId,input,owner);
+        const r=await studyAccess.write('mark:'+type+':'+itemId,input,(db,uid,p)=>{
+          const payload={user_id:uid,mark_level:p.level,marked_at:p.marked_at,
+            grammar_point_id:p.type==='grammar'?p.itemId:null,conjunction_id:p.type==='grammar'?null:p.itemId};
+          return db.from('japanese_grammer_user_card_marks').upsert(payload,{onConflict:p.type==='grammar'?'user_id,grammar_point_id':'user_id,conjunction_id'}).select().single();
+        },(result,uid,p)=>result.data?.user_id===uid&&result.data?.mark_level===p.level&&
+          (p.type==='grammar'?result.data?.grammar_point_id===p.itemId&&result.data?.conjunction_id===null:
+            result.data?.conjunction_id===p.itemId&&result.data?.grammar_point_id===null));
+        if(!studyAccess.accept(r))return false;setMarks(prev=>({...prev,[type+':'+itemId]:level}));return true;
+      }catch{return false;}
     };
-    const signOut = async () => {
-      const { error } = await sb.auth.signOut();
-      return { error };
+    const getMarkLevel=(type,id)=>marks[type+':'+id]??null;
+    const getStats=()=>{const stats={0:0,1:0,2:0,3:0,4:0,5:0};Object.values(marks).forEach(level=>{stats[level]=(stats[level]||0)+1;});return stats;};
+    return{marks,loading,markCard,getMarkLevel,getStats,fetchMarks};
+  }
+  function useQuizResults(){
+    const [history,setHistory]=useState([]),[loading,setLoading]=useState(false),owner=useRef(studyAccess.user()?.id).current;
+    const saveResult=async(input)=>{
+      if(studyAccess.user()?.id!==owner)return false;
+      try{const r=await studyAccess.write('quiz:'+input.attemptId,input,(db,uid,p)=>db.from('japanese_grammer_user_quiz_results').insert({
+        user_id:uid,quiz_mode:p.quizMode,group_id:p.groupId||null,total_questions:p.totalQuestions,correct_answers:p.correctAnswers,answers:p.answers}).select().single(),
+        (result,uid,p)=>result.data?.user_id===uid&&result.data?.quiz_mode===p.quizMode&&result.data?.group_id===(p.groupId||null)&&
+          result.data?.total_questions===p.totalQuestions&&result.data?.correct_answers===p.correctAnswers&&JSON.stringify(result.data?.answers)===JSON.stringify(p.answers));
+        return studyAccess.accept(r);
+      }catch{return false;}
     };
-    return { session, user: session?.user ?? null, loading, signIn, signOut };
+    const fetchHistory=useCallback(async(limit=20)=>{setHistory([]);setLoading(true);
+      try{if(studyAccess.user()?.id!==owner)return;const r=await studyAccess.run((db,uid)=>db.from('japanese_grammer_user_quiz_results')
+        .select('*').eq('user_id',uid).order('completed_at',{ascending:false}).limit(limit));if(studyAccess.accept(r))setHistory(r.data||[]);}
+      catch{}finally{setLoading(false);}},[owner]);return{history,loading,saveResult,fetchHistory};
   }
-
-  function useGrammarPoints(filters = {}) {
-    const [data, setData] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const level = filters.level || null;
-    const week = filters.week || null;
-    const day = filters.day || null;
-    const groupId = filters.groupId || null;
-    useEffect(() => {
-      let cancelled = false;
-      (async () => {
-        setLoading(true);
-        let q = sb.from('japanese_grammer_points')
-          .select('*, japanese_grammer_groups(label, id)')
-          .order('week', { ascending: true })
-          .order('day', { ascending: true })
-          .order('sort_order', { ascending: true });
-        if (level)   q = q.eq('jlpt_level', level);
-        if (week)    q = q.eq('week', week);
-        if (day)     q = q.eq('day', day);
-        if (groupId) q = q.eq('group_id', groupId);
-        const { data: result } = await q;
-        if (!cancelled) { setData(result || []); setLoading(false); }
-      })();
-      return () => { cancelled = true; };
-    }, [level, week, day, groupId]);
-    return { data, loading };
-  }
-
-  function useGrammarGroups(level = null) {
-    const [groups, setGroups] = useState([]);
-    const [loading, setLoading] = useState(true);
-    useEffect(() => {
-      let cancelled = false;
-      (async () => {
-        setLoading(true);
-        let q = sb.from('japanese_grammer_groups').select('*')
-          .order('week', { ascending: true })
-          .order('day', { ascending: true })
-          .order('sort_order', { ascending: true });
-        if (level) q = q.eq('jlpt_level', level);
-        const { data, error } = await q;
-        if (!cancelled) { if (!error) setGroups(data || []); setLoading(false); }
-      })();
-      return () => { cancelled = true; };
-    }, [level]);
-    return { groups, loading };
-  }
-
-  function useConjunctions() {
-    const [data, setData] = useState([]);
-    const [loading, setLoading] = useState(true);
-    useEffect(() => {
-      let cancelled = false;
-      (async () => {
-        const { data: result, error } = await sb
-          .from('japanese_grammer_conjunctions')
-          .select('*')
-          .order('sort_order', { ascending: true });
-        if (!cancelled) { if (!error) setData(result || []); setLoading(false); }
-      })();
-      return () => { cancelled = true; };
-    }, []);
-    return { data, loading };
-  }
-
-  function useQuizQuestions(groupId = null, level = null) {
-    const [data, setData] = useState([]);
-    const [loading, setLoading] = useState(true);
-    useEffect(() => {
-      let cancelled = false;
-      (async () => {
-        setLoading(true);
-        let q = sb.from('japanese_grammer_quiz_questions')
-          .select('*, japanese_grammer_groups(jlpt_level)')
-          .order('id', { ascending: true });
-        if (groupId) q = q.eq('group_id', groupId);
-        const { data: result, error } = await q;
-        if (!cancelled) {
-          if (!error) {
-            let filtered = result || [];
-            if (level && !groupId) {
-              filtered = filtered.filter(qq => qq.japanese_grammer_groups?.jlpt_level === level);
-            }
-            setData(filtered);
-          }
-          setLoading(false);
-        }
-      })();
-      return () => { cancelled = true; };
-    }, [groupId, level]);
-    return { data, loading };
-  }
-
-  function useCardMarks() {
-    const [marks, setMarks] = useState({});
-    const [loading, setLoading] = useState(true);
-    const fetchMarks = useCallback(async () => {
-      const { data: { user } } = await sb.auth.getUser();
-      if (!user) { setLoading(false); return; }
-      const { data, error } = await sb
-        .from('japanese_grammer_user_card_marks')
-        .select('*').eq('user_id', user.id);
-      if (!error && data) {
-        const m = {};
-        data.forEach(r => {
-          const key = r.grammar_point_id
-            ? `grammar:${r.grammar_point_id}`
-            : `conjunction:${r.conjunction_id}`;
-          m[key] = r.mark_level;
-        });
-        setMarks(m);
-      }
-      setLoading(false);
-    }, []);
-    useEffect(() => { fetchMarks(); }, [fetchMarks]);
-
-    const markCard = async (type, itemId, level) => {
-      const { data: { user } } = await sb.auth.getUser();
-      if (!user) return;
-      const payload = {
-        user_id: user.id, mark_level: level,
-        marked_at: new Date().toISOString(),
-      };
-      if (type === 'grammar') { payload.grammar_point_id = itemId; payload.conjunction_id = null; }
-      else                    { payload.conjunction_id = itemId;    payload.grammar_point_id = null; }
-      const conflictColumn = type === 'grammar'
-        ? 'user_id,grammar_point_id'
-        : 'user_id,conjunction_id';
-      const { error } = await sb.from('japanese_grammer_user_card_marks')
-        .upsert(payload, { onConflict: conflictColumn });
-      if (!error) {
-        const key = `${type}:${itemId}`;
-        setMarks(prev => ({ ...prev, [key]: level }));
-      }
-      return !error;
+  function useStreak(){
+    const [streak,setStreak]=useState(0),[weekDays,setWeekDays]=useState([]),owner=useRef(studyAccess.user()?.id).current;
+    const recordStudy=async(activity='study')=>{
+      if(studyAccess.user()?.id!==owner)return false;
+      const date=new Date().toISOString().split('T')[0];
+      try{const r=await studyAccess.write('streak:'+date+':'+activity,{activity,date},async(db,uid,p)=>{
+        const result=await db.from('japanese_grammer_user_streaks').select('*').eq('user_id',uid).eq('study_date',p.date).maybeSingle();
+        if(result.error)throw result.error;const existing=result.data;
+        if(existing){const acts=existing.activities||[];if(acts.includes(p.activity))return result;
+          return db.from('japanese_grammer_user_streaks').update({activities:[...acts,p.activity]}).eq('id',existing.id).eq('user_id',uid).select().single();}
+        return db.from('japanese_grammer_user_streaks').insert({user_id:uid,study_date:p.date,activities:[p.activity]}).select().single();
+      },(result,uid,p)=>result.data?.user_id===uid&&result.data?.study_date===p.date&&Array.isArray(result.data?.activities)&&result.data.activities.includes(p.activity));return studyAccess.accept(r);}catch{return false;}
     };
-    const getMarkLevel = (type, itemId) => marks[`${type}:${itemId}`] ?? null;
-    const getStats = () => {
-      const stats = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-      Object.values(marks).forEach(l => { stats[l] = (stats[l] || 0) + 1; });
-      return stats;
-    };
-    return { marks, loading, markCard, getMarkLevel, getStats, fetchMarks };
+    const fetchStreak=useCallback(async()=>{setStreak(0);setWeekDays([]);if(studyAccess.user()?.id!==owner)return;
+      try{const thirty=new Date();thirty.setDate(thirty.getDate()-30);
+        const r=await studyAccess.run((db,uid)=>db.from('japanese_grammer_user_streaks').select('study_date').eq('user_id',uid)
+          .gte('study_date',thirty.toISOString().split('T')[0]).order('study_date',{ascending:false}));
+        if(!studyAccess.accept(r))return;const dates=(r.data||[]).map(d=>d.study_date),today=new Date();let count=0;
+        for(let i=0;i<30;i++){const d=new Date(today);d.setDate(d.getDate()-i);if(dates.includes(d.toISOString().split('T')[0]))count++;else if(i>0)break;}
+        setStreak(count);const start=new Date(today);start.setDate(start.getDate()-start.getDay()+1);
+        setWeekDays(Array.from({length:7},(_,i)=>{const d=new Date(start);d.setDate(d.getDate()+i);const date=d.toISOString().split('T')[0];return{day:['M','T','W','T','F','S','S'][i],date,studied:dates.includes(date)};}));
+      }catch{}},[owner]);return{streak,weekDays,recordStudy,fetchStreak};
   }
-
-  function useQuizResults() {
-    const [history, setHistory] = useState([]);
-    const [loading, setLoading] = useState(false);
-    const saveResult = async ({ quizMode, groupId, totalQuestions, correctAnswers, answers }) => {
-      const { data: { user } } = await sb.auth.getUser();
-      if (!user) return false;
-      const { error } = await sb.from('japanese_grammer_user_quiz_results').insert({
-        user_id: user.id, quiz_mode: quizMode, group_id: groupId || null,
-        total_questions: totalQuestions, correct_answers: correctAnswers, answers,
-      });
-      return !error;
-    };
-    const fetchHistory = useCallback(async (limit = 20) => {
-      setLoading(true);
-      const { data: { user } } = await sb.auth.getUser();
-      if (!user) { setLoading(false); return; }
-      const { data, error } = await sb
-        .from('japanese_grammer_user_quiz_results')
-        .select('*').eq('user_id', user.id)
-        .order('completed_at', { ascending: false })
-        .limit(limit);
-      if (!error) setHistory(data || []);
-      setLoading(false);
-    }, []);
-    return { history, loading, saveResult, fetchHistory };
-  }
-
-  function useStreak() {
-    const [streak, setStreak] = useState(0);
-    const [weekDays, setWeekDays] = useState([]);
-    const recordStudy = async (activity = 'study') => {
-      const { data: { user } } = await sb.auth.getUser();
-      if (!user) return;
-      const today = new Date().toISOString().split('T')[0];
-      const { data: existing } = await sb
-        .from('japanese_grammer_user_streaks')
-        .select('*').eq('user_id', user.id).eq('study_date', today).single();
-      if (existing) {
-        const acts = existing.activities || [];
-        if (!acts.includes(activity)) {
-          await sb.from('japanese_grammer_user_streaks')
-            .update({ activities: [...acts, activity] }).eq('id', existing.id);
-        }
-      } else {
-        await sb.from('japanese_grammer_user_streaks').insert({
-          user_id: user.id, study_date: today, activities: [activity],
-        });
-      }
-    };
-    const fetchStreak = useCallback(async () => {
-      const { data: { user } } = await sb.auth.getUser();
-      if (!user) return;
-      const thirty = new Date(); thirty.setDate(thirty.getDate() - 30);
-      const { data, error } = await sb
-        .from('japanese_grammer_user_streaks')
-        .select('study_date').eq('user_id', user.id)
-        .gte('study_date', thirty.toISOString().split('T')[0])
-        .order('study_date', { ascending: false });
-      if (error || !data) return;
-      const dates = data.map(d => d.study_date);
-      let count = 0;
-      const today = new Date();
-      for (let i = 0; i < 30; i++) {
-        const d = new Date(today); d.setDate(d.getDate() - i);
-        const dStr = d.toISOString().split('T')[0];
-        if (dates.includes(dStr)) count++;
-        else if (i > 0) break;
-      }
-      setStreak(count);
-      const weekStart = new Date(today);
-      weekStart.setDate(weekStart.getDate() - weekStart.getDay() + 1);
-      const week = [];
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(weekStart); d.setDate(d.getDate() + i);
-        const dStr = d.toISOString().split('T')[0];
-        week.push({
-          day: ['M','T','W','T','F','S','S'][i],
-          date: dStr, studied: dates.includes(dStr),
-        });
-      }
-      setWeekDays(week);
-    }, []);
-    return { streak, weekDays, recordStudy, fetchStreak };
+  function RecoveryStatus(){
+    const {notice}=useTechnicalState();
+    const exportLocal=()=>{try{const url=URL.createObjectURL(new Blob([JSON.stringify(studyAccess.recovery(),null,2)],{type:'application/json'}));
+      const link=document.createElement('a');link.href=url;link.download='private-grammar-study-recovery.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch{window.alert('Verify the original account to export its retained work.');}};
+    return <section style={{padding:'10px 20px',fontSize:12}}><p role="status">{notice}</p><button onClick={exportLocal}>Export retained work</button></section>;
   }
 
   // =====================================================================
@@ -437,6 +303,7 @@
             <p style={{ fontSize:'28px', fontWeight:700, color:'#2C2420', margin:'0 0 4px' }}>N3 文法マスター</p>
             <p style={{ fontSize:'13px', color:'#8B7355', letterSpacing:'2px', textTransform:'uppercase', margin:0 }}>JLPT Grammar Study</p>
           </div>
+          <button type="button" onClick={()=>studyAccess.verify().catch(()=>setError('Access is still held. Sign in with the original approved account.'))}>Verify existing session</button>
           <form onSubmit={handleSubmit}>
             <div style={{ marginBottom:'16px' }}>
               <label style={{ fontSize:'12px', fontWeight:600, color:'#8B7355', textTransform:'uppercase', letterSpacing:'1px', display:'block', marginBottom:'6px' }}>Email</label>
@@ -470,19 +337,10 @@
       { id:'N1', label:'N1', sub:'Advanced',           color:'#EF4444', emoji:'🏆' },
     ];
     const [counts, setCounts] = useState({});
-    useEffect(() => {
-      (async () => {
-        const { data, error } = await sb.from('japanese_grammer_points').select('jlpt_level');
-        if (!error && data) {
-          const c = {};
-          data.forEach(row => {
-            const lvl = row.jlpt_level || 'N3';
-            c[lvl] = (c[lvl] || 0) + 1;
-          });
-          setCounts(c);
-        }
-      })();
-    }, []);
+    useEffect(()=>{let cancelled=false;
+      studyAccess.run(db=>db.from('japanese_grammer_points').select('jlpt_level')).then(r=>{
+        if(!cancelled&&studyAccess.accept(r)){const next={};for(const row of r.data||[]){const level=row.jlpt_level||'N3';next[level]=(next[level]||0)+1;}setCounts(next);}
+      }).catch(()=>{if(!cancelled)setCounts({});});return()=>{cancelled=true;};},[]);
     return (
       <div style={{ minHeight:'100vh', background:'linear-gradient(180deg, #2C2420 0%, #3A2D24 40%, #F7F3EE 40%)', fontFamily:"'Noto Sans JP', 'Helvetica Neue', sans-serif" }}>
         <div style={{ padding:'40px 24px 60px', textAlign:'center' }}>
@@ -742,6 +600,20 @@
     const [score, setScore] = useState(0);
     const [finished, setFinished] = useState(false);
     const [answers, setAnswers] = useState([]);
+    const [saveNotice,setSaveNotice]=useState('');
+    const quizOwner=useRef(studyAccess.user()?.id).current;
+    const quizDocument=useRef(crypto.randomUUID()),quizAttempt=useRef(crypto.randomUUID()),saveBusy=useRef(false);
+    const retainQuiz=(patch={})=>{
+      try{studyAccess.checkpoint(quizDocument.current,'quiz:'+level,{mode,selectedGroup,questions,currentQ,selected,score,finished,answers,
+        attemptId:quizAttempt.current,...patch},quizOwner);return true;}
+      catch{setSaveNotice('Keep this page open: the quiz could not be retained on this device.');return false;}
+    };
+    useEffect(()=>{const saved=studyAccess.recover('quiz:'+level,quizOwner)?.value;
+      if(!saved||!Array.isArray(saved.questions)||!Array.isArray(saved.answers)||!saved.attemptId)return;
+      quizAttempt.current=saved.attemptId;setMode(saved.mode);setSelectedGroup(saved.selectedGroup);setQuestions(saved.questions);
+      setCurrentQ(saved.currentQ||0);setSelected(saved.selected??null);setScore(saved.score||0);setFinished(!!saved.finished);setAnswers(saved.answers);
+      setSaveNotice('Retained quiz restored. A previously unconfirmed save is held for review, not replayed.');
+    },[quizOwner,level]);
 
     if (grammarLoading || groupsLoading || quizLoading) return <LoadingSpinner message="Loading quiz..." />;
     if (grammarData.length === 0) {
@@ -788,11 +660,12 @@
     };
 
     const startGroupQuiz = (groupId) => {
-      setSelectedGroup(groupId);
       let qs = generateGroupQuiz(groupId);
       if (qs.length === 0) qs = getStoredQuestions(groupId);
       if (qs.length === 0) qs = getStoredQuestions();
-      setQuestions(qs); setMode('group');
+      quizAttempt.current=crypto.randomUUID();
+      if(!retainQuiz({mode:'group',selectedGroup:groupId,questions:qs,currentQ:0,selected:null,score:0,finished:false,answers:[]}))return;
+      setSelectedGroup(groupId);setSaveNotice('');setQuestions(qs); setMode('group');
       setCurrentQ(0); setSelected(null); setScore(0); setFinished(false); setAnswers([]);
     };
     const startRandomQuiz = () => {
@@ -801,10 +674,13 @@
         grammarGroups.forEach(grp => { qs = [...qs, ...generateGroupQuiz(grp.id)]; });
       }
       qs = qs.sort(() => Math.random() - 0.5);
-      setQuestions(qs); setMode('random');
+      quizAttempt.current=crypto.randomUUID();
+      if(!retainQuiz({mode:'random',selectedGroup:null,questions:qs,currentQ:0,selected:null,score:0,finished:false,answers:[]}))return;
+      setSelectedGroup(null);setSaveNotice('');setQuestions(qs); setMode('random');
       setCurrentQ(0); setSelected(null); setScore(0); setFinished(false); setAnswers([]);
     };
     const resetQuiz = () => {
+      if(!retainQuiz({mode:null,questions:[],answers:[],finished:false}))return;
       setMode(null); setSelectedGroup(null); setQuestions([]);
       setCurrentQ(0); setSelected(null); setScore(0); setFinished(false); setAnswers([]);
     };
@@ -856,18 +732,22 @@
     const progress = ((currentQ + (selected !== null ? 1 : 0)) / questions.length) * 100;
 
     const handleSelect = (i) => {
-      if (selected !== null) return;
-      setSelected(i);
-      const isCorrect = i === q.correct;
-      if (isCorrect) setScore(score + 1);
-      setAnswers([...answers, { qId: q.id, correct: isCorrect }]);
+      if(selected!==null)return;
+      const isCorrect=i===q.correct,nextAnswers=[...answers,{qId:q.id,correct:isCorrect}],nextScore=score+(isCorrect?1:0);
+      if(!retainQuiz({selected:i,answers:nextAnswers,score:nextScore}))return;
+      setSelected(i);setScore(nextScore);setAnswers(nextAnswers);
     };
-    const next = () => {
-      if (currentQ < questions.length - 1) { setCurrentQ(currentQ + 1); setSelected(null); }
-      else {
-        setFinished(true);
-        saveResult({ quizMode: mode, groupId: selectedGroup, totalQuestions: questions.length, correctAnswers: score, answers });
-        recordStudy('quiz');
+    const next=async()=>{
+      if(saveBusy.current)return;
+      if(currentQ<questions.length-1){if(!retainQuiz({currentQ:currentQ+1,selected:null}))return;setCurrentQ(currentQ+1);setSelected(null);}
+      else{
+        if(!retainQuiz({finished:true}))return;
+        saveBusy.current=true;setFinished(true);setSaveNotice('Saving results…');
+        try{const confirmed=await saveResult({attemptId:quizAttempt.current,quizMode:mode,groupId:selectedGroup,totalQuestions:questions.length,correctAnswers:score,answers});
+          if(studyAccess.user()?.id!==quizOwner)return;
+          setSaveNotice(confirmed?'Quiz results saved.':'Save unconfirmed. Your original answers are retained for export and review; this attempt will not be sent again automatically.');
+          if(confirmed)recordStudy('quiz');
+        }finally{saveBusy.current=false;}
       }
     };
 
@@ -876,6 +756,7 @@
       return (
         <div style={{ ...S.card, textAlign:'center', padding:'40px 24px' }}>
           <div style={{ fontSize:'56px', marginBottom:'12px' }}>{pct >= 80 ? '🎉' : pct >= 50 ? '📚' : '💪'}</div>
+          <p role="status" style={{fontSize:13}}>{saveNotice}</p>
           <p style={{ fontSize:'32px', fontWeight:700, color:C.dark, margin:'0 0 4px' }}>{score}/{questions.length}</p>
           <p style={{ fontSize:'14px', color:C.textLight, margin:'0 0 6px' }}>{mode === 'group' ? grammarGroups.find(g => g.id === selectedGroup)?.label : 'Mixed Quiz'}</p>
           <p style={{ fontSize:'14px', color:C.textMid, margin:'0 0 24px' }}>{pct >= 80 ? 'Excellent!' : pct >= 50 ? 'Good effort, keep studying!' : 'Keep practicing!'}</p>
@@ -884,7 +765,7 @@
           </div>
           <div style={{ display:'flex', gap:'10px', justifyContent:'center' }}>
             <button onClick={resetQuiz} style={S.btn(C.goldLight, C.textLight)}>← Back to Modes</button>
-            <button onClick={() => { setCurrentQ(0); setSelected(null); setScore(0); setFinished(false); setAnswers([]); }} style={S.btn(C.dark, C.bg)}>Try Again</button>
+            <button onClick={() => { quizAttempt.current=crypto.randomUUID();if(!retainQuiz({currentQ:0,selected:null,score:0,finished:false,answers:[]}))return;setSaveNotice('');setCurrentQ(0); setSelected(null); setScore(0); setFinished(false); setAnswers([]); }} style={S.btn(C.dark, C.bg)}>Try Again</button>
           </div>
         </div>
       );
@@ -969,7 +850,7 @@
     const revealNext = () => { if (revealStep < totalHints) setRevealStep(revealStep + 1); };
     const handleMark = async (markLevel) => {
       const type = card.type === 'conjunction' ? 'conjunction' : 'grammar';
-      await markCard(type, card.id, markLevel);
+      if(!await markCard(type,card.id,markLevel))return;
       setSessionStats({ ...sessionStats, [markLevel]: sessionStats[markLevel] + 1 });
       setRevealStep(0);
       setShowMarkPanel(false);
@@ -1298,23 +1179,28 @@
       );
     }
     if (!session) return <Auth onSignIn={signIn} />;
-    if (!selectedLevel) return <LevelSelector onSelect={setSelectedLevel} onSignOut={signOut} />;
+    if (!selectedLevel) return <div key={session.user.id} data-technical-private={session.user.id}><RecoveryStatus /><LevelSelector onSelect={setSelectedLevel} onSignOut={signOut} /></div>;
 
     return (
-      <Layout activeTab={activeTab} onTabChange={setActiveTab} onSignOut={signOut}
+      <div key={session.user.id} data-technical-private={session.user.id}><RecoveryStatus /><Layout activeTab={activeTab} onTabChange={setActiveTab} onSignOut={signOut}
               selectedLevel={selectedLevel} onBackToLevels={() => setSelectedLevel(null)}>
         {activeTab === 'grammar'  && <GrammarPage  level={selectedLevel} />}
         {activeTab === 'quiz'     && <QuizPage     level={selectedLevel} />}
         {activeTab === 'cards'    && <CardsPage    level={selectedLevel} />}
         {activeTab === 'progress' && <ProgressPage level={selectedLevel} />}
-      </Layout>
+      </Layout></div>
     );
   }
 
   // Replace boot screen with React tree
-  const rootEl = document.getElementById('root');
-  rootEl.innerHTML = '';
-  ReactDOM.createRoot(rootEl).render(<React.StrictMode><App /></React.StrictMode>);
+  import('./js/study-access.mjs').then(({createStudyAccess})=>{
+    studyAccess=createStudyAccess({createClient:window.supabase.createClient,url:SUPABASE_URL,key:SUPABASE_ANON_KEY,
+      storage:localStorage,prefix:'jp-grammar:technical-recovery:v1',tables:['japanese_grammer_points','japanese_grammer_groups','japanese_grammer_conjunctions',
+      'japanese_grammer_quiz_questions','japanese_grammer_user_card_marks','japanese_grammer_user_quiz_results','japanese_grammer_user_streaks']});
+    studyAccess.subscribe(({user})=>{for(const node of document.querySelectorAll('[data-technical-private]'))if(!user||node.dataset.technicalPrivate!==user.id)node.hidden=true;});
+    const rootEl=document.getElementById('root');rootEl.innerHTML='';
+    ReactDOM.createRoot(rootEl).render(<React.StrictMode><App /></React.StrictMode>);
+  }).catch(()=>{document.getElementById('root').textContent='Technical access could not start. Reload to retry; existing local work is retained.';});
   </script>
 </body>
 </html>
