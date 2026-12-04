@@ -1,0 +1,7 @@
+{
+  "name": "ol3c-japanese-grammar-compatibility",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test tests/*.test.mjs" },
+  "devDependencies": { "@babel/standalone": "7.23.9", "@supabase/supabase-js": "2.120.0" }
+}
